@@ -109,6 +109,11 @@ jobs:
       - name: Bootstrap the core packages only
         run: melos bootstrap --scope="ensemble_starter" --include-dependencies
 
+      - name: Pin custom_refresh_indicator for the minimum SDK
+        run: |
+          sed -i '/^dependency_overrides:/a\  custom_refresh_indicator: 4.0.2' starter/pubspec_overrides.yaml
+          cd starter && flutter pub get
+
       - name: Build web with the HTML renderer
         run: |
           cd starter
