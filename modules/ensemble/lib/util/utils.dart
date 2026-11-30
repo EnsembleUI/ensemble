@@ -1154,24 +1154,37 @@ static BoxDecoration? getBoxDecoration(dynamic style) {
   /// prefix the asset with the app root directory (i.e. ensemble/apps/<app-name>/assets/), plus
   /// stripping any unnecessary query params (e.g. anything after the first ?)
   static String getLocalAssetFullPath(String asset) {
+    final String stripped = stripQueryParamsFromAsset(asset);
+    final String? bundled = LocalAssetsService.bundledAssetPaths[stripped];
+    if (bundled != null) {
+      return bundled;
+    }
+    final String fileName = getAssetName(stripped);
+    if (fileName.isNotEmpty) {
+      final String? bundledByName =
+          LocalAssetsService.bundledAssetPaths[fileName];
+      if (bundledByName != null) {
+        return bundledByName;
+      }
+    }
     try {
       String provider = EnsembleConfigService.config["definitions"]?['from'];
       if (provider == 'local') {
         String path =
             EnsembleConfigService.config["definitions"]?['local']?["path"];
-        return '${path}/assets/${stripQueryParamsFromAsset(asset)}';
+        return '${path}/assets/$stripped';
       } else if (provider == 'cdn') {
         final cachedCdnAsset =
             CdnAssetCache.instance.getCachedFileIfValid(asset);
         if (cachedCdnAsset != null) {
           return cachedCdnAsset.path;
         }
-        return 'ensemble/assets/${stripQueryParamsFromAsset(asset)}';
+        return 'ensemble/assets/$stripped';
       } else {
-        return 'ensemble/assets/${stripQueryParamsFromAsset(asset)}';
+        return 'ensemble/assets/$stripped';
       }
     } catch (e) {
-      return 'ensemble/assets/${stripQueryParamsFromAsset(asset)}';
+      return 'ensemble/assets/$stripped';
     }
   }
 

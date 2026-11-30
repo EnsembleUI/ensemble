@@ -1,10 +1,16 @@
 import 'package:ensemble/framework/dotenv_bundle.dart';
 import 'package:ensemble/util/utils.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:yaml/yaml.dart';
 
 class LocalAssetsService {
   static List<String> localAssets = [];
+
+  /// Bundle path for each filename discovered during [initialize].
+  /// Image loading uses this so a file found under the local app directory
+  /// still resolves when definitions come from CDN, Ensemble, or remote.
+  static final Map<String, String> bundledAssetPaths = {};
   static bool _isInitialized = false;
 
   /// Builds the env map used for local asset discovery.
@@ -24,10 +30,21 @@ class LocalAssetsService {
     return assetEnvVariables;
   }
 
+  /// Clears the scan so tests can run startup more than once.
+  @visibleForTesting
+  static void reset() {
+    localAssets = [];
+    bundledAssetPaths.clear();
+    _isInitialized = false;
+  }
+
   /// Scans configured asset environment values and records only the assets
   /// that are actually bundled with the app.
-  static Future<void> initialize(
+  ///
+  /// Returns the `.env.assets` entries that were applied.
+  static Future<Map<String, String>> initialize(
       Map<String, dynamic>? envVariables, YamlMap definations) async {
+    bundledAssetPaths.clear();
     final Map<String, String> envAssets = await _loadEnvAssets(definations);
     if (envVariables != null && envAssets.isNotEmpty) {
       envVariables.addAll(envAssets);
@@ -49,41 +66,90 @@ class LocalAssetsService {
         // its empty last path segment as a bundled asset can mark the assets
         // directory itself as an image and later try to decode that directory.
         if (assetName.isEmpty) continue;
-        String provider = definations['definitions']?['from'];
-        String path = definations['definitions']?['local']['path'];
-        String assetPath = provider == 'local'
-            ? "$path/assets/$assetName"
-            : "ensemble/assets/$assetName"; // Construct the full path
+        final String? assetPath =
+            await _firstExistingAsset(definations, assetName);
 
-        bool exists = await _assetExists(assetPath); // Check if asset exists
-
-        if (exists) {
+        if (assetPath != null) {
           foundAssets.add(assetName); // Store only existing assets
+          bundledAssetPaths[assetName] = assetPath;
         }
       }
     }
 
     localAssets = foundAssets;
     _isInitialized = true;
+    return envAssets;
   }
 
-  /// `.env.assets` is only supported for bundled local definitions
+  /// Loads bundled `.env.assets` for every definition provider.
+  ///
+  /// The file is a client-side override (it is not fetched from CDN, Ensemble,
+  /// or a remote definition host). Precedence matches `.env.config`: the
+  /// app-scoped file under `definitions.local.path` when that path is set,
+  /// then `.env.assets`, then `ensemble/.env.assets`. Later files win.
   static Future<Map<String, String>> _loadEnvAssets(YamlMap definations) async {
+    final Map<String, String> envAssets = {};
+
+    void merge(Map<String, String> source) {
+      if (source.isNotEmpty) {
+        envAssets.addAll(source);
+      }
+    }
+
+    final String? localPath = _localDefinitionPath(definations);
+    if (localPath != null) {
+      merge(await _readDotEnvAsset('$localPath/.env.assets'));
+    }
+    merge(await _readDotEnvAsset('.env.assets'));
+    merge(await _readDotEnvAsset('ensemble/.env.assets'));
+    return envAssets;
+  }
+
+  static Future<Map<String, String>> _readDotEnvAsset(String assetPath) async {
     try {
-      String provider = definations['definitions']?['from'];
-      if (provider != 'local') {
-        return {};
-      }
-      String path = definations['definitions']?['local']['path'];
-      if (path.endsWith('/')) {
-        path = path.substring(0, path.length - 1);
-      }
-      final String assetPath = '$path/.env.assets';
-      final String content = await rootBundle.loadString(assetPath);
+      // Do not cache. CachingAssetBundle keeps the failed future, so the
+      // first miss would be reused for every later read of this path.
+      final String content =
+          await rootBundle.loadString(assetPath, cache: false);
       return parseDotEnvBundleContent(content);
     } catch (_) {
       return {};
     }
+  }
+
+  /// Local definitions keep using the app directory. Other providers check
+  /// `ensemble/assets` first, then the app directory when `local.path` is set,
+  /// so a bundled file still resolves if definitions are remote.
+  static Future<String?> _firstExistingAsset(
+      YamlMap definations, String assetName) async {
+    for (final String assetPath
+        in _bundledAssetCandidates(definations, assetName)) {
+      if (await _assetExists(assetPath)) {
+        return assetPath;
+      }
+    }
+    return null;
+  }
+
+  static List<String> _bundledAssetCandidates(
+      YamlMap definations, String assetName) {
+    final String? provider = definations['definitions']?['from']?.toString();
+    final String? localPath = _localDefinitionPath(definations);
+    if (provider == 'local') {
+      if (localPath == null) return const [];
+      return ['$localPath/assets/$assetName'];
+    }
+    final List<String> candidates = ['ensemble/assets/$assetName'];
+    if (localPath != null) {
+      candidates.add('$localPath/assets/$assetName');
+    }
+    return candidates;
+  }
+
+  static String? _localDefinitionPath(YamlMap definations) {
+    final dynamic path = definations['definitions']?['local']?['path'];
+    if (path is! String || path.isEmpty) return null;
+    return path.endsWith('/') ? path.substring(0, path.length - 1) : path;
   }
 
   /// Returns whether a candidate asset path can be loaded from Flutter's bundle.
