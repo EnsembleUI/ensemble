@@ -1,3 +1,7 @@
+## 1.3.5
+
+ - Bump "ensemble_file_manager" to `1.3.5`.
+
 ## 1.3.4
 
  - Bump "ensemble_file_manager" to `1.3.4`.
