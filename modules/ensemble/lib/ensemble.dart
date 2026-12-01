@@ -205,16 +205,7 @@ class Ensemble extends WithEnsemble with EnsembleRouteObserver {
     // in bindings while provider configuration silently falls back to the
     // possibly stale appConfig.json copy.
     applyEnvironmentOverrides(_config!, envOverrides);
-    // Initializing Local Assets Service to store available local assets names
-    if (!LocalAssetsService.isInitialized) {
-      await LocalAssetsService.initialize(
-          _instance
-              .getConfig()
-              ?.definitionProvider
-              .getAppConfig()
-              ?.envVariables,
-          yamlMap);
-    }
+    await initializeLocalAssets(yamlMap);
     AppInfo().initPackageInfo(_config);
     await initializeAPIProviders(_config!);
     return _config!;
@@ -262,6 +253,30 @@ class Ensemble extends WithEnsemble with EnsembleRouteObserver {
       env.forEach((key, value) => envOverrides[key.toString()] = value);
     }
     return envOverrides;
+  }
+
+  /// Loads `.env.assets` and records bundled files for every definition provider.
+  ///
+  /// Provider env maps are created when missing so the file is visible to
+  /// `${env.*}` bindings. When a provider has no app config, the same entries
+  /// are exposed through env overrides without replacing values already set
+  /// by `.env.config` or `environmentVariables`.
+  Future<void> initializeLocalAssets(YamlMap definitions) async {
+    if (LocalAssetsService.isInitialized) return;
+    final appConfig = _config?.definitionProvider.getAppConfig();
+    if (appConfig != null) {
+      appConfig.envVariables ??= <String, dynamic>{};
+    }
+    final Map<String, String> envAssets = await LocalAssetsService.initialize(
+        appConfig?.envVariables, definitions);
+    if (appConfig == null && envAssets.isNotEmpty && _config != null) {
+      final Map<String, dynamic> merged = {...envAssets};
+      final Map<String, dynamic>? existing = _config!.envOverrides;
+      if (existing != null) {
+        merged.addAll(existing);
+      }
+      _config!.envOverrides = merged;
+    }
   }
 
   /// Makes resolved environment values available to both bindings and runtime

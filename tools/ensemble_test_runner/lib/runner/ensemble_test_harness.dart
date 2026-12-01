@@ -8,7 +8,6 @@ import 'package:ensemble/framework/apiproviders/api_provider.dart';
 import 'package:ensemble/framework/apiproviders/http_api_provider.dart';
 import 'package:ensemble/framework/definition_providers/local_provider.dart';
 import 'package:ensemble/framework/storage_manager.dart';
-import 'package:ensemble/framework/assets_service.dart';
 import 'package:ensemble/framework/ensemble_config_service.dart';
 import 'package:ensemble/framework/theme_manager.dart';
 import 'package:ensemble/page_model.dart';
@@ -353,12 +352,7 @@ class EnsembleTestHarness {
       Ensemble().applyEnvironmentOverrides(config, env);
       Ensemble().setEnsembleConfig(config);
 
-      if (!LocalAssetsService.isInitialized) {
-        await LocalAssetsService.initialize(
-          config.definitionProvider.getAppConfig()?.envVariables,
-          EnsembleConfigService.config,
-        );
-      }
+      await Ensemble().initializeLocalAssets(EnsembleConfigService.config);
       if (externalMethods != null && externalMethods!.isNotEmpty) {
         Ensemble().setExternalMethods(externalMethods!);
       }
