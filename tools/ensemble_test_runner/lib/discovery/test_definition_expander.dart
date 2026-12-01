@@ -10,6 +10,8 @@ import 'package:ensemble_test_runner/discovery/asset_string_loader.dart';
 import 'package:ensemble_test_runner/discovery/test_mock_resolver.dart';
 import 'package:ensemble_test_runner/models/ensemble_test_models.dart';
 import 'package:ensemble_test_runner/parser/ensemble_test_parser.dart';
+import 'package:ensemble_test_runner/parser/global_action_test_parser.dart';
+import 'package:ensemble_test_runner/mocks/mock_composition.dart';
 
 /// Expands parsed test documents into runnable definitions.
 ///
@@ -61,6 +63,7 @@ class TestDefinitionExpander {
           final id = multiProfile ? '${base.id}[${selection.name}]' : base.id;
           final mocks = await TestMockResolver.mergedMocksFor(
             assetPath: path,
+            testId: id,
             suiteMockFiles: _mergedProfileMockFiles(suiteMockFiles, profile),
             suiteInlineMocks: _mergedProfileInlineMocks(
               suiteInlineMocks,
@@ -127,6 +130,7 @@ class TestDefinitionExpander {
                 multiProfile ? '$scenarioId[${selection.name}]' : scenarioId;
             final mocks = await TestMockResolver.mergedMocksFor(
               assetPath: path,
+              testId: id,
               suiteMockFiles: _mergedProfileMockFiles(suiteMockFiles, profile),
               suiteInlineMocks: _mergedProfileInlineMocks(
                 suiteInlineMocks,
@@ -277,6 +281,7 @@ class TestDefinitionExpander {
     TestDeviceTarget? deviceTarget,
     String? screenshotSheetId,
   }) {
+    validateActionTestSteps(test, mocks, id);
     return EnsembleTestCase(
       id: id,
       sourcePath: test.sourcePath,
@@ -288,6 +293,7 @@ class TestDefinitionExpander {
       priority: test.priority,
       parallel: test.parallel,
       retry: test.retry,
+      action: test.action,
       startScreen: startScreen,
       startScreenInputs: startScreenInputs ?? test.startScreenInputs,
       session: session,
@@ -425,10 +431,8 @@ class TestDefinitionExpander {
     if (profile == null || profile.inlineMocks.isEmpty) {
       return suiteInlineMocks;
     }
-    return {
-      ...suiteInlineMocks,
-      ...profile.inlineMocks,
-    };
+    return MockComposition.mergeInlineLayers(
+        suiteInlineMocks, profile.inlineMocks);
   }
 
   static Map<String, dynamic> _mergedProfileInitialState(

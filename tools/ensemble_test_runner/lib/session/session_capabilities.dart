@@ -8,6 +8,7 @@ const _assertionDomains = {
   'navigation',
   'api',
   'storage',
+  'globalAction',
   'script',
   'quality'
 };

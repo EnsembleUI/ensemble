@@ -402,3 +402,37 @@ dart run ensemble_test_runner:ensemble_test \
 ```
 
 Then replace `TODO_widget_test_id` with an ID from `--inspect-app`.
+
+## Global action scenarios
+
+Use a root `action: {name: loadProfile}` to execute a user-defined global
+action before assertions. Each scenario runs with fresh state, dependency
+response sequences, call history, and target events. The runnable
+`example/ensemble/apps/helloApp/tests/load_profile.test.yaml` covers cached
+profiles, failed fetching, and successful fetching followed by saving.
+
+Configure dependency outcomes with `mocks.actions.<name>.events`, for example
+`events: {onSuccess: {data: {displayName: Ada, locale: en}}}`.
+An exact placeholder such as `events: ${scenario.readOutcome}` preserves a map.
+Use `responses: [{events: {onError: {}}}, {events: {onSuccess: {}}}]` for a
+dependency retried during one invocation. Exhausting the sequence fails the
+attempt. A test retry restarts the sequence. Suite, profile, file and test mocks
+compose by action name, with later fixtures replacing earlier fixtures.
+
+`expectActionCalled` accepts `name`, optional `inputs`, and optional `times`.
+Inputs match supplied fields using deep equality. Omitting `times` requires at
+least one match. Zero requires no matching calls. `expectActionNotCalled`
+accepts a name and optional inputs. `expectActionEvent` accepts a name and
+optional data and observes events emitted by the target to its caller. Child
+events reach this assertion only when the parent forwards them.
+
+Global dependencies execute their real definition unless mocked. The target
+itself cannot be mocked. API fixtures and `expectStorage` remain available.
+Unconfigured API requests fail action tests. Use `action.expectError` for an
+expected unhandled error message substring.
+
+Action cases run alongside screen cases through the normal test command,
+selection, retries, and reports. Custom Ensemble hosts use `ApplicationTestDriver`
+and initialize Ensemble in `prepareTest` for both kinds of case. The runner
+uses that configuration to create the action scope. Widget and integration
+entries share this execution path.

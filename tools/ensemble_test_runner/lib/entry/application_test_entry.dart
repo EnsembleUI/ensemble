@@ -13,13 +13,13 @@ import 'package:ensemble_test_runner/application/application_suite_execution_bou
 import 'package:ensemble_test_runner/discovery/ensemble_test_execution_planner.dart';
 import 'package:ensemble_test_runner/discovery/flutter_test_execution_planner.dart';
 import 'package:ensemble_test_runner/entry/host_test_artifacts.dart';
+import 'package:ensemble_test_runner/entry/application_attempt_launch.dart';
 import 'package:ensemble_test_runner/entry/test_entry_environment.dart';
 import 'package:ensemble_test_runner/entry/test_execution_mode.dart';
 import 'package:ensemble_test_runner/entry/application_test_entry_support.dart';
 import 'package:ensemble_test_runner/models/ensemble_test_models.dart';
 import 'package:ensemble_test_runner/reporters/test_reporter.dart';
 import 'package:ensemble_test_runner/runner/ensemble_test_harness.dart';
-import 'package:ensemble_test_runner/runner/ensemble_test_context.dart';
 import 'package:ensemble_test_runner/runner/flutter_error_isolation.dart';
 import 'package:ensemble_test_runner/runner/test_artifacts.dart';
 import 'package:ensemble_test_runner/runner/app_performance_log.dart';
@@ -360,7 +360,7 @@ Future<EnsembleSingleTestResult> _runHostTestWithRetries({
           tester: tester,
           driver: driver,
           test: test,
-          config: config,
+          suiteConfig: config,
           runId: runId,
           mode: mode,
           attempt: attemptDescriptor,
@@ -378,7 +378,7 @@ Future<EnsembleSingleTestResult> _runHostAttempt({
   required WidgetTester tester,
   required ApplicationTestDriver driver,
   required EnsembleTestCase test,
-  required EnsembleTestConfig config,
+  required EnsembleTestConfig suiteConfig,
   required String runId,
   required ExecutionMode mode,
   required AttemptDescriptor attempt,
@@ -393,13 +393,14 @@ Future<EnsembleSingleTestResult> _runHostAttempt({
       attemptId: '${runId}_${test.id}_${attempt.index}',
       attempt: attempt,
       test: test,
-      config: config,
+      config: suiteConfig,
       checkpoint: checkpoint,
       tester: tester,
     );
     final attemptContext = lifecycle.attemptContext;
     final launchContext = attemptContext.launch;
     final context = attemptContext.runtime;
+    final config = context.config;
     void Function(List<ui.FrameTiming>)? timingsCallback;
     final stopTimingsCallback = lifecycle.registerCleanupAfterStart(() async {
       final callback = timingsCallback;
@@ -465,8 +466,10 @@ Future<EnsembleSingleTestResult> _runHostAttempt({
           SchedulerBinding.instance.addTimingsCallback(timingsCallback!);
           stopTimingsCallback();
         }
-        await applyHostScreenshotViewport(tester, context, mode: mode);
-        if (!EnsembleTestHarness.appFontsLoaded) {
+        if (test.action == null) {
+          await applyHostScreenshotViewport(tester, context, mode: mode);
+        }
+        if (test.action == null && !EnsembleTestHarness.appFontsLoaded) {
           await context.runtime.runAsyncWithConsoleCapture(
             tester,
             EnsembleTestHarness.ensureAppFontsLoaded,
@@ -479,6 +482,10 @@ Future<EnsembleSingleTestResult> _runHostAttempt({
             launchContext,
             checkpoint,
           );
+        }
+        if (test.action != null) {
+          await const SetupStepExecutor().executeAttemptSetup(test);
+          return;
         }
         await const SetupStepExecutor().executeAttemptSetup(
           test,
@@ -504,16 +511,13 @@ Future<EnsembleSingleTestResult> _runHostAttempt({
         ensureHostFixturesSupported(context);
       },
       launch: (_) async {
-        final launched = driver
-                is AttemptStateApplicationTestDriver<EnsembleTestContext>
-            ? await (driver
-                    as AttemptStateApplicationTestDriver<EnsembleTestContext>)
-                .launchWithAttemptState(
-                tester,
-                launchContext,
-                context,
-              )
-            : await driver.launch(tester, launchContext);
+        final launched = await launchApplicationAttempt(
+          tester: tester,
+          driver: driver,
+          context: context,
+          launchContext: launchContext,
+          registerCleanup: lifecycle.boundary.addCleanup,
+        );
         handle = launched;
         await tester.pump();
         ensureHostFixturesSupported(
@@ -728,7 +732,8 @@ Future<EnsembleSingleTestResult> _runHostAttempt({
       beforeClose: (bodyError, __) async {
         try {
           context.runtime.currentStepIndex = null;
-          if (bodyError != null &&
+          if (test.action == null &&
+              bodyError != null &&
               handle != null &&
               (failedStepIndex < 0 ||
                   failedStepIndex >= test.steps.length ||
@@ -766,7 +771,10 @@ Future<EnsembleSingleTestResult> _runHostAttempt({
             failureMessage: bodyError?.toString(),
           );
         } catch (_) {}
-        await EnsembleTestHarness.runtimeAdapterFor(mode).resetViewport(tester);
+        if (test.action == null) {
+          await EnsembleTestHarness.runtimeAdapterFor(mode)
+              .resetViewport(tester);
+        }
       },
     );
     final bodyError = attemptOutcome.bodyError;

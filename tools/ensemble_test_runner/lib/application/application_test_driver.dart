@@ -7,6 +7,9 @@ export 'package:ensemble_test_runner/application/application_test_types.dart';
 abstract interface class ApplicationTestDriver {
   Future<void> setUpSuite(TestSuiteContext context);
 
+  /// Prepare the runtime for any test case in the suite. Ensemble hosts
+  /// initialize their configuration here so global actions can use the same
+  /// resources as screen tests.
   Future<void> prepareTest(TestLaunchContext context);
 
   Future<TestApplicationHandle> launch(

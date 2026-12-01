@@ -1,0 +1,19 @@
+{
+  "actions": [
+    {
+      "name": "loadProfile"
+    },
+    {
+      "name": "readCachedProfile"
+    },
+    {
+      "name": "validateProfile"
+    },
+    {
+      "name": "fetchProfile"
+    },
+    {
+      "name": "saveProfile"
+    }
+  ]
+}
