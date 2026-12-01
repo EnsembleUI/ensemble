@@ -6,12 +6,6 @@ on:
       - 'packages/network_engine/**'
       - '.github/workflows/network-engine.yml'
       - '.github/actions/setup-flutter/**'
-  push:
-    branches: [main]
-    paths:
-      - 'packages/network_engine/**'
-      - '.github/workflows/network-engine.yml'
-      - '.github/actions/setup-flutter/**'
   workflow_dispatch:
 
 permissions:
