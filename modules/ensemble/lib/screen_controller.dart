@@ -3,6 +3,7 @@
 import 'dart:async';
 
 import 'package:ensemble/action/face_camera_actions.dart';
+import 'package:ensemble/action/invoke_api_action.dart';
 import 'package:ensemble/action/navigation_action.dart';
 import 'package:ensemble/action/upload_files_action.dart';
 import 'package:ensemble/ensemble.dart';
@@ -142,19 +143,45 @@ class ScreenController {
     return JSInterpreter(codeBlock, p, context).evaluate();
   }
 
+  /// The scope an action started from [context] should run in: the scope of the
+  /// action currently executing (zone), otherwise the nearest widget scope.
+  ScopeManager _resolveScopeManager(BuildContext context) {
+    final scopedExecution = Zone.current[_executionScopeZoneKey];
+    final ScopeManager? scopeManager = scopedExecution is ScopeManager
+        ? scopedExecution
+        : getScopeManager(context);
+    if (scopeManager == null) {
+      throw Exception('Cannot find ScopeManager to execute action');
+    }
+    return scopeManager;
+  }
+
   /// handle Action e.g invokeAPI
   Future<void> executeAction(BuildContext context, EnsembleAction action,
       {EnsembleEvent? event}) {
-    final scopedExecution = Zone.current[_executionScopeZoneKey];
-    ScopeManager? scopeManager = scopedExecution is ScopeManager
-        ? scopedExecution
-        : getScopeManager(context);
-    if (scopeManager != null) {
-      return executeActionWithScope(context, scopeManager, action,
-          event: event);
-    } else {
-      throw Exception('Cannot find ScopeManager to execute action');
+    return executeActionWithScope(
+        context, _resolveScopeManager(context), action,
+        event: event);
+  }
+
+  /// Runs an invokeAPI action in the same scope as [executeAction] would, but
+  /// returns the API response so JavaScript callers can await it. The API's
+  /// own onResponse/onError handlers still run as usual.
+  ///
+  /// This is deliberately separate from [executeAction]: the general action
+  /// path discards each action's result, and `executeInOrder` groups rely on
+  /// that, so returning results there would change existing YAML sequencing.
+  Future<Response> invokeAPIAndWait(
+      BuildContext context, InvokeAPIAction action) {
+    final scopeManager = _resolveScopeManager(context);
+    // same stale-context recovery as nowExecuteAction
+    if (!context.mounted) {
+      context = scopeManager.dataContext.buildContext;
     }
+    return runZoned(
+      () => action.execute(context, scopeManager).then((r) => r as Response),
+      zoneValues: {_executionScopeZoneKey: scopeManager},
+    );
   }
 
   Future<void> executeActionWithScope(

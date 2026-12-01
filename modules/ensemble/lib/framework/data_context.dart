@@ -536,6 +536,7 @@ class NativeInvokable extends ActionInvokable {
           KeychainManager().saveToKeychain(inputs),
       ActionType.clearKeychain.name: (dynamic inputs) =>
           KeychainManager().clearKeychain(inputs),
+      ActionType.readKeychain.name: readKeychain,
       ActionType.callNativeMethod.name: (dynamic inputs) {
         final scope = ScreenController().getScopeManager(buildContext);
         callNativeMethod(buildContext, scope, inputs);
@@ -649,11 +650,46 @@ class NativeInvokable extends ActionInvokable {
         .executeAction(buildContext, OpenUrlAction.fromMap(inputMap));
   }
 
-  void invokeAPI(String apiName, [dynamic inputs]) {
-    Map<String, dynamic>? inputMap = Utils.getMap(inputs);
-    ScreenController().executeAction(
-        buildContext, InvokeAPIAction(apiName: apiName, inputs: inputMap));
+  /// Invokes the named API. Returns a Future so JavaScript can
+  /// `await ensemble.invokeAPI(...)`; callers that ignore the result are
+  /// unaffected.
+  ///
+  /// Contract:
+  /// - The Future completes when the network call completes. The API's own
+  ///   `onResponse` / `onError` handlers are started at that point but not
+  ///   awaited, so an API driven from JavaScript should define none.
+  /// - The Future never rejects. A provider failure resolves to the same error
+  ///   response YAML `onError` sees (HTTP 500 convention). Failures before a
+  ///   request can be made (unknown API, no scope) resolve to an error response
+  ///   with a null `statusCode`, so they are not mistaken for a server reply.
+  ///   Check `isSuccess` / `isError`.
+  /// - If the page is disposed meanwhile, the Future still completes; only the
+  ///   YAML handlers are skipped. JavaScript that continues afterwards must not
+  ///   assume the screen still exists.
+  Future<APIResponse> invokeAPI(String apiName, [dynamic inputs]) async {
+    try {
+      final response = await ScreenController().invokeAPIAndWait(
+          buildContext,
+          InvokeAPIAction(
+              apiName: apiName, inputs: Utils.getMap(inputs)));
+      return APIResponse(response: response);
+    } catch (error) {
+      debugPrint('invokeAPI($apiName) failed: $error');
+      return APIResponse(
+          response: HttpResponse.fromBody(
+              error.toString(),
+              {'Content-Type': 'text/plain'},
+              null,
+              error.toString(),
+              APIState.error));
+    }
   }
+
+  /// Reads a value from the keychain. Accepts the key directly or `{key: ...}`.
+  /// Resolves to null when the key does not exist and rejects when the
+  /// platform storage fails (use `Promise.allSettled` to tolerate that).
+  Future<dynamic> readKeychain(dynamic inputs) => KeychainManager()
+      .getFromKeychain(inputs is String ? {'key': inputs} : inputs);
 
   void stopTimer(String timerId) {
     ScreenController().executeAction(buildContext, StopTimerAction(timerId));
