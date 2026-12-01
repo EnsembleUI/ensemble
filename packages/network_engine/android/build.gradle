@@ -1,0 +1,22 @@
+group 'com.ensembleui.network_engine'
+version '1.0'
+
+apply plugin: 'com.android.library'
+
+android {
+    namespace 'com.ensembleui.network_engine'
+    compileSdkVersion 35
+
+    defaultConfig {
+        minSdkVersion 24
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    compileOnly 'org.chromium.net:cronet-api:143.7445.0'
+}

@@ -1,0 +1,29 @@
+name: network_engine_lab
+description: An interactive benchmark for the Network Engine Flutter package.
+publish_to: none
+version: 1.0.0+1
+
+environment:
+  sdk: '>=3.13.2 <4.0.0'
+  flutter: '>=3.47.2'
+
+dependencies:
+  flutter:
+    sdk: flutter
+  network_engine:
+    path: ..
+  dio: ^5.9.2
+  ffi: ^2.2.0
+  http: ^1.6.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  integration_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+flutter:
+  uses-material-design: true
+  config:
+    enable-swift-package-manager: false
