@@ -1,0 +1,18 @@
+{
+	admin off
+	skip_install_trust
+	auto_https disable_redirects
+	servers 127.0.0.1:28442 {
+		protocols h1 h2
+	}
+	servers 127.0.0.1:28443 {
+		protocols h1 h2 h3
+	}
+}
+
+https://localhost:28442, https://localhost:28443 {
+	bind 127.0.0.1
+	tls internal
+	header X-Lab-Protocol {http.request.proto}
+	reverse_proxy 127.0.0.1:28089
+}

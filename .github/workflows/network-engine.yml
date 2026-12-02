@@ -1,0 +1,135 @@
+name: Network Engine
+
+on:
+  pull_request:
+    paths:
+      - 'packages/network_engine/**'
+      - '.github/workflows/network-engine.yml'
+      - '.github/actions/setup-flutter/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: packages/network_engine
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup-flutter
+      - run: flutter pub get
+      - run: dart format --output=none --set-exit-if-changed lib test benchmark example/lib example/test example/integration_test
+      - run: flutter analyze --fatal-infos
+      - run: flutter test --reporter expanded
+      - run: >
+          flutter test --platform chrome
+          test/network_engine_test.dart test/web_integration_test.dart
+          test/advanced_network_engine_test.dart test/cache_security_test.dart
+          test/cache_architecture_test.dart
+      - name: Validate pub.dev archive
+        run: |
+          set -euo pipefail
+          publish_log="$RUNNER_TEMP/network-engine-publish.log"
+          flutter pub publish --dry-run 2>&1 | tee "$publish_log"
+          grep -Fx 'Package has 0 warnings.' "$publish_log"
+          for file in LICENSE CHANGELOG.md network_engine.dart NetworkEnginePlugin.java build.gradle example.md main.dart; do
+            grep -F "$file" "$publish_log"
+          done
+      - name: Verify installation outside the monorepo
+        run: |
+          set -euo pipefail
+          package_dir="$PWD"
+          flutter create --no-pub --platforms=web "$RUNNER_TEMP/network_engine_consumer"
+          cd "$RUNNER_TEMP/network_engine_consumer"
+          flutter pub add "network_engine:{path: $package_dir}"
+          cat > lib/main.dart <<'DART'
+          import 'package:flutter/material.dart';
+          import 'package:network_engine/network_engine.dart';
+
+          void main() {
+            final engine = NetworkEngine();
+            runApp(MaterialApp(home: Text(engine.transportName)));
+          }
+          DART
+          flutter build web
+
+  performance:
+    runs-on: macos-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: packages/network_engine
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup-flutter
+      - run: flutter pub get
+      - name: Build release benchmark
+        working-directory: packages/network_engine/example
+        run: >
+          flutter build macos --release -t lib/engine_benchmark.dart
+          --dart-define=NETWORK_ENGINE_NATIVE_ORIGIN=http://127.0.0.1:28089
+      - name: Enforce release performance budgets
+        env:
+          NETWORK_ENGINE_BENCHMARK_GATE: 'true'
+          NETWORK_ENGINE_BENCHMARK_ROUNDS: '12'
+        run: |
+          set -euo pipefail
+          dart benchmark/lab_server.dart 28089 > "$RUNNER_TEMP/network-engine-fixture.log" 2>&1 &
+          fixture_pid=$!
+          trap 'kill "$fixture_pid" 2>/dev/null || true' EXIT
+          for attempt in {1..20}; do
+            if curl --fail --silent http://127.0.0.1:28089/bytes/1024 > /dev/null; then break; fi
+            sleep 1
+          done
+          curl --fail --silent http://127.0.0.1:28089/bytes/1024 > /dev/null
+          for transport in urlSession dartIo; do
+            echo "Running $transport release performance gate"
+            NETWORK_ENGINE_BENCHMARK_TRANSPORT="$transport" \
+              example/build/macos/Build/Products/Release/network_engine_lab.app/Contents/MacOS/network_engine_lab \
+              | tee "$RUNNER_TEMP/network-engine-performance-$transport.jsonl"
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: network-engine-performance
+          path: ${{ runner.temp }}/network-engine-performance-*.jsonl
+
+  lab:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {target: web, runner: ubuntu-latest}
+          - {target: linux, runner: ubuntu-latest}
+          - {target: windows, runner: windows-latest}
+          - {target: macos, runner: macos-latest}
+          - {target: apk, runner: ubuntu-latest}
+    runs-on: ${{ matrix.runner }}
+    defaults:
+      run:
+        working-directory: packages/network_engine/example
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup-flutter
+      - uses: actions/setup-java@v4
+        if: matrix.target == 'apk'
+        with:
+          distribution: temurin
+          java-version: '17'
+      - if: matrix.target == 'linux'
+        run: sudo apt-get update && sudo apt-get install -y clang cmake ninja-build pkg-config libgtk-3-dev libsecret-1-dev xvfb
+      - run: flutter pub get
+      - run: flutter test test/widget_test.dart
+      - if: matrix.target == 'apk'
+        run: flutter build apk --debug --dart-define=cronetHttpNoPlay=true
+      - if: matrix.target != 'apk'
+        run: flutter build ${{ matrix.target }}
+      - if: matrix.target == 'linux'
+        run: xvfb-run -a flutter test integration_test/lab_smoke_test.dart -d linux
+      - if: matrix.target == 'windows' || matrix.target == 'macos'
+        run: flutter test integration_test/lab_smoke_test.dart -d ${{ matrix.target }}
+      - if: matrix.target == 'web'
+        run: flutter test --platform chrome test/widget_test.dart
