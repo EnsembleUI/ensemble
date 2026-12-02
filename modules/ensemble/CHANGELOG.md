@@ -1,3 +1,13 @@
+## 1.3.5-beta.1
+
+ - **REFACTOR**(tv): simplify the Apple TV manifest cache fix. ([1774d20e](https://github.com/ensembleUI/ensemble/commit/1774d20e369e5ea878e05f141381e28ae70468b9))
+ - **FIX**(tv): keep a plain CDN manifest on Apple TV and harden the cache write. ([89e2b379](https://github.com/ensembleUI/ensemble/commit/89e2b3798a35e22e6e7a40f40aa4d52a20a570d0))
+ - **FIX**(tv): stop the tvOS focus engine from scrolling lists on Apple TV. ([508ebdea](https://github.com/ensembleUI/ensemble/commit/508ebdeafc577f914b9dee3bf3b6cbe76b734407))
+ - **FIX**(tv): measure focus scrolling in the scrollable's own units. ([8ad3592e](https://github.com/ensembleUI/ensemble/commit/8ad3592e6b053dcd25baa6f45325daf9c112b89e))
+ - **FEAT**(tv): install the Apple TV Menu bridge from EnsembleApp. ([6ddcb092](https://github.com/ensembleUI/ensemble/commit/6ddcb092dfc22c0ef267dda2264940360938913b))
+ - **FEAT**(tv): send Apple TV Menu to goBack key handlers. ([651df925](https://github.com/ensembleUI/ensemble/commit/651df925ae20ed08d1ea0c4964e54d638bc52fb6))
+ - **FEAT**(tv): support running on Apple TV (tvOS). ([296f1f03](https://github.com/ensembleUI/ensemble/commit/296f1f03f33f125a7b6895365e96e9915ffbf115))
+
 ## 1.3.5
 
  - **REFACTOR**(tv): keep the held-OK guard only where actions repeat. ([cd539c00](https://github.com/ensembleUI/ensemble/commit/cd539c002aa6c9b1d0089ee6090d4a3ea5c4767f))

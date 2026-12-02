@@ -3,6 +3,78 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## 2026-12-02
+
+### Changes
+
+---
+
+Packages with breaking changes:
+
+ - There are no breaking changes in this release.
+
+Packages with other changes:
+
+ - [`ensemble` - `v1.3.5-beta.1`](#ensemble---v135-beta1)
+ - [`ensemble_test_runner` - `v1.4.7`](#ensemble_test_runner---v147)
+ - [`ensemble_wifi` - `v1.3.6`](#ensemble_wifi---v136)
+ - [`ensemble_deeplink` - `v1.3.6`](#ensemble_deeplink---v136)
+ - [`ensemble_remote_config` - `v1.3.6`](#ensemble_remote_config---v136)
+ - [`ensemble_connect` - `v1.3.6`](#ensemble_connect---v136)
+ - [`ensemble_face_camera` - `v1.3.6`](#ensemble_face_camera---v136)
+ - [`ensemble_contacts` - `v1.3.6`](#ensemble_contacts---v136)
+ - [`ensemble_network_info` - `v1.3.6`](#ensemble_network_info---v136)
+ - [`ensemble_bracket` - `v1.3.6`](#ensemble_bracket---v136)
+ - [`ensemble_bluetooth` - `v1.3.6`](#ensemble_bluetooth---v136)
+ - [`ensemble_location` - `v1.3.6`](#ensemble_location---v136)
+ - [`ensemble_qr_scanner` - `v1.3.6`](#ensemble_qr_scanner---v136)
+ - [`ensemble_camera` - `v1.3.6`](#ensemble_camera---v136)
+ - [`ensemble_moengage` - `v1.3.6`](#ensemble_moengage---v136)
+ - [`ensemble_file_manager` - `v1.3.6`](#ensemble_file_manager---v136)
+ - [`ensemble_stripe` - `v1.3.6`](#ensemble_stripe---v136)
+ - [`ensemble_adobe_analytics` - `v1.3.6`](#ensemble_adobe_analytics---v136)
+ - [`ensemble_firebase_analytics` - `v1.3.6`](#ensemble_firebase_analytics---v136)
+ - [`ensemble_auth` - `v1.3.6`](#ensemble_auth---v136)
+ - [`ensemble_chat` - `v1.3.6`](#ensemble_chat---v136)
+
+Packages with dependency updates only:
+
+> Packages listed below depend on other packages in this workspace that have had changes. Their versions have been incremented to bump the minimum dependency versions of the packages they depend upon in this project.
+
+ - `ensemble_test_runner` - `v1.4.7`
+ - `ensemble_wifi` - `v1.3.6`
+ - `ensemble_deeplink` - `v1.3.6`
+ - `ensemble_remote_config` - `v1.3.6`
+ - `ensemble_connect` - `v1.3.6`
+ - `ensemble_face_camera` - `v1.3.6`
+ - `ensemble_contacts` - `v1.3.6`
+ - `ensemble_network_info` - `v1.3.6`
+ - `ensemble_bracket` - `v1.3.6`
+ - `ensemble_bluetooth` - `v1.3.6`
+ - `ensemble_location` - `v1.3.6`
+ - `ensemble_qr_scanner` - `v1.3.6`
+ - `ensemble_camera` - `v1.3.6`
+ - `ensemble_moengage` - `v1.3.6`
+ - `ensemble_file_manager` - `v1.3.6`
+ - `ensemble_stripe` - `v1.3.6`
+ - `ensemble_adobe_analytics` - `v1.3.6`
+ - `ensemble_firebase_analytics` - `v1.3.6`
+ - `ensemble_auth` - `v1.3.6`
+ - `ensemble_chat` - `v1.3.6`
+
+---
+
+#### `ensemble` - `v1.3.5-beta.1`
+
+ - **REFACTOR**(tv): simplify the Apple TV manifest cache fix. ([1774d20e](https://github.com/ensembleUI/ensemble/commit/1774d20e369e5ea878e05f141381e28ae70468b9))
+ - **FIX**(tv): keep a plain CDN manifest on Apple TV and harden the cache write. ([89e2b379](https://github.com/ensembleUI/ensemble/commit/89e2b3798a35e22e6e7a40f40aa4d52a20a570d0))
+ - **FIX**(tv): stop the tvOS focus engine from scrolling lists on Apple TV. ([508ebdea](https://github.com/ensembleUI/ensemble/commit/508ebdeafc577f914b9dee3bf3b6cbe76b734407))
+ - **FIX**(tv): measure focus scrolling in the scrollable's own units. ([8ad3592e](https://github.com/ensembleUI/ensemble/commit/8ad3592e6b053dcd25baa6f45325daf9c112b89e))
+ - **FEAT**(tv): install the Apple TV Menu bridge from EnsembleApp. ([6ddcb092](https://github.com/ensembleUI/ensemble/commit/6ddcb092dfc22c0ef267dda2264940360938913b))
+ - **FEAT**(tv): send Apple TV Menu to goBack key handlers. ([651df925](https://github.com/ensembleUI/ensemble/commit/651df925ae20ed08d1ea0c4964e54d638bc52fb6))
+ - **FEAT**(tv): support running on Apple TV (tvOS). ([296f1f03](https://github.com/ensembleUI/ensemble/commit/296f1f03f33f125a7b6895365e96e9915ffbf115))
+
+
 ## 2026-11-30
 
 ### Changes
