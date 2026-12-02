@@ -28,6 +28,7 @@ Future<void> runNativeBenchmark(
   String? expectedProtocol,
   int concurrency = 1,
   bool enforceBudget = false,
+  int rounds = 6,
   int smallRequests = 200,
   int largeRequests = 32,
   int largeBytes = 16 * 1024 * 1024,
@@ -43,7 +44,13 @@ Future<void> runNativeBenchmark(
   if (largeRequests < 4) {
     throw ArgumentError.value(largeRequests, 'largeRequests');
   }
-  const rounds = 6;
+  if (rounds < 2 || rounds.isOdd) {
+    throw ArgumentError.value(
+      rounds,
+      'rounds',
+      'Use an even number of paired rounds.',
+    );
+  }
   if (largeBytes < 1024 * 1024) {
     throw ArgumentError.value(largeBytes, 'largeBytes');
   }
@@ -195,31 +202,50 @@ Future<void> runNativeBenchmark(
     final results = {for (final name in variants) name: <(_Sample, _Sample)>[]};
     final groups = only.isEmpty
         ? [
-            const ['direct', 'engine', 'diagnostics'],
+            const ['direct', 'engine'],
+            const ['diagnostics'],
             const ['http', 'dio'],
           ]
         : [variants];
     for (final group in groups) {
       for (var round = 0; round < rounds; round++) {
-        // Pair the same adapters closely in time and balance their order.
-        for (final name in round.isEven ? group : group.reversed) {
-          final (readSmall, readLarge) = readers[name]!;
-          results[name]!.add((
-            await _sample(
-              () => readSmall(small),
-              smallRequests,
-              1024,
-              resources,
-              concurrency,
-            ),
-            await _sample(
-              () => readLarge(large),
-              largeRequests,
+        // Measure each workload for both clients before switching workloads.
+        final order = round.isEven ? group : group.reversed;
+        final buffered = <String, _Sample>{};
+        for (final name in order) {
+          final read = readers[name]!.$1;
+          buffered[name] = await _sample(
+            () => read(small),
+            smallRequests,
+            1024,
+            resources,
+            concurrency,
+          );
+        }
+        final streamed = <String, _Sample>{};
+        final firstBlock = largeRequests ~/ 2;
+        final secondBlock = largeRequests - firstBlock;
+        for (final (blockOrder, count) in [
+          (order, firstBlock),
+          (round.isEven ? group.reversed : group, secondBlock),
+        ]) {
+          for (final name in blockOrder) {
+            final read = readers[name]!.$2;
+            final sample = await _sample(
+              () => read(large),
+              count,
               largeBytes,
               resources,
               concurrency,
-            ),
-          ));
+            );
+            final earlier = streamed[name];
+            streamed[name] = earlier == null
+                ? sample
+                : _combine(earlier, sample);
+          }
+        }
+        for (final name in group) {
+          results[name]!.add((buffered[name]!, streamed[name]!));
         }
       }
     }
@@ -289,7 +315,7 @@ Future<void> runNativeBenchmark(
       ratios.add(_rate(engineLarge) / _rate(directLarge));
     }
     final overhead = _median(overheads);
-    final throughput = _median(ratios);
+    final throughput = _median(ratios.toList());
     final medianOverhead = _median(medianOverheads);
     final passes = medianOverhead < 100 && overhead < 1000 && throughput >= .98;
     emit(
@@ -299,6 +325,7 @@ Future<void> runNativeBenchmark(
         'diagnosticsOverheadP50Us': _median(diagnosticOverheads),
         'engineOverheadP95Us': overhead,
         'nativeThroughputRatio': throughput,
+        'pairedThroughputRatios': ratios,
         'pass': passes,
       }),
     );
@@ -418,6 +445,19 @@ Future<_Sample> _sample(
     heapBytes: endHeap.nativeBytes == null || heap.nativeBytes == null
         ? null
         : endHeap.nativeBytes! - heap.nativeBytes!,
+  );
+}
+
+_Sample _combine(_Sample first, _Sample second) {
+  int? sum(int? a, int? b) => a == null || b == null ? null : a + b;
+  return (
+    latency: [...first.latency, ...second.latency]..sort(),
+    elapsed: first.elapsed + second.elapsed,
+    bytes: first.bytes + second.bytes,
+    cpu: sum(first.cpu, second.cpu),
+    rss: max(first.rss, second.rss),
+    blocks: sum(first.blocks, second.blocks),
+    heapBytes: sum(first.heapBytes, second.heapBytes),
   );
 }
 

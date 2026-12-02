@@ -77,6 +77,7 @@ jobs:
       - name: Enforce release performance budgets
         env:
           NETWORK_ENGINE_BENCHMARK_GATE: 'true'
+          NETWORK_ENGINE_BENCHMARK_ROUNDS: '12'
           NETWORK_ENGINE_BENCHMARK_TRANSPORT: ${{ matrix.transport }}
         run: |
           set -euo pipefail

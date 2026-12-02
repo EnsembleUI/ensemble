@@ -79,11 +79,20 @@ NETWORK_ENGINE_BENCHMARK_GATE=true NETWORK_ENGINE_BENCHMARK_TRANSPORT=urlSession
   build/macos/Build/Products/Release/network_engine_lab.app/Contents/MacOS/network_engine_lab
 ```
 
-Each client warms its connection, then runs six rounds. The engine and direct
-adapter and the diagnostics-on engine run adjacent to each other, reversing
-order each round. Dio and `package:http` run in a separate pair. Each round uses 200 buffered 1 KiB
-requests and 32 streamed 16 MiB requests. The streaming consumer counts bytes without retaining the
-payload. All clients must receive the exact expected size.
+Each client warms its connection. The runner then pairs each buffered
+workload and each streaming workload back to back for the engine and direct
+adapter, reversing client order each round. Each streamed workload is split
+into two blocks and reverses order between them to balance host drift. The
+diagnostics, Dio, and
+`package:http` workloads run separately from the measured pairs. The local
+default is six rounds and hosted macOS CI uses twelve. Set
+`NETWORK_ENGINE_BENCHMARK_ROUNDS` to an even number of at least two to
+reproduce either configuration. Each round uses 200 buffered 1 KiB requests
+and 32 streamed 16 MiB requests. Reported streaming RSS is the larger
+of the two block deltas. The streaming consumer counts bytes
+without retaining the payload. All clients must receive the exact expected
+size. The runner reports every paired throughput ratio and applies the
+same budgets to the median of all pairs.
 
 | Budget | Calculation |
 | --- | --- |

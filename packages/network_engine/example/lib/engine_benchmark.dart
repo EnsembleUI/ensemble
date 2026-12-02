@@ -63,6 +63,13 @@ Future<void> main() async {
         kind: PlatformTransport.values.byName(transport),
         expectedProtocol: protocol.isEmpty ? null : protocol,
         concurrency: concurrency,
+        rounds: int.parse(
+          Platform.environment['NETWORK_ENGINE_BENCHMARK_ROUNDS'] ??
+              const String.fromEnvironment(
+                'NETWORK_ENGINE_BENCHMARK_ROUNDS',
+                defaultValue: '6',
+              ),
+        ),
         smallRequests: int.parse(
           Platform.environment['NETWORK_ENGINE_BENCHMARK_SMALL_REQUESTS'] ??
               const String.fromEnvironment(
@@ -84,7 +91,6 @@ Future<void> main() async {
                 defaultValue: '32',
               ),
         ),
-
         enforceBudget:
             Platform.environment['NETWORK_ENGINE_BENCHMARK_GATE'] == 'true' ||
             const bool.fromEnvironment('NETWORK_ENGINE_BENCHMARK_GATE'),
