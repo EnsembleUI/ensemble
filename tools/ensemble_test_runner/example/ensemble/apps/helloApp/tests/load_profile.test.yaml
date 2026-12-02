@@ -1,0 +1,60 @@
+id: load_profile
+action: {name: loadProfile}
+
+scenarios:
+  - id: cached_profile
+    vars:
+      readOutcome: {onSuccess: {data: {displayName: Ada, locale: en}}}
+      fetchOutcome: {onError: {data: {reason: service_unavailable}}}
+      validationCalls: 1
+      fetchCalls: 0
+      saveCalls: 0
+      expectedEvent: onSuccess
+
+  - id: fetch_fails
+    vars:
+      readOutcome: {onError: {data: {reason: cache_miss}}}
+      fetchOutcome: {onError: {data: {reason: service_unavailable}}}
+      validationCalls: 0
+      fetchCalls: 1
+      saveCalls: 0
+      expectedEvent: onError
+
+  - id: fetches_and_saves
+    vars:
+      readOutcome: {onError: {data: {reason: cache_miss}}}
+      fetchOutcome: {onSuccess: {data: {displayName: Grace, locale: nl}}}
+      validationCalls: 0
+      fetchCalls: 1
+      saveCalls: 1
+      expectedEvent: onSuccess
+
+mocks:
+  actions:
+    readCachedProfile:
+      events: ${scenario.readOutcome}
+    validateProfile:
+      events: {onSuccess: {}}
+    fetchProfile:
+      events: ${scenario.fetchOutcome}
+    saveProfile:
+      events: {onSuccess: {}}
+
+steps:
+  - expectActionCalled: {name: readCachedProfile, times: 1}
+  - expectActionCalled:
+      name: validateProfile
+      times: ${scenario.validationCalls}
+  - expectActionCalled:
+      name: validateProfile
+      inputs: {displayName: Ada, locale: en}
+      times: ${scenario.validationCalls}
+  - expectActionCalled:
+      name: fetchProfile
+      times: ${scenario.fetchCalls}
+  - expectActionCalled:
+      name: saveProfile
+      inputs: {displayName: Grace, locale: nl}
+      times: ${scenario.saveCalls}
+  - expectActionEvent:
+      name: ${scenario.expectedEvent}

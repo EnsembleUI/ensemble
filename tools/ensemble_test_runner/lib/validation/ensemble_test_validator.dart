@@ -6,6 +6,9 @@ import 'package:ensemble_test_runner/src/benchmark_measurement.dart';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:ensemble_test_runner/parser/global_action_test_parser.dart';
+import 'package:ensemble_test_runner/models/ensemble_test_models.dart';
+import 'package:ensemble_test_runner/mocks/mock_composition.dart';
 import 'package:ensemble_test_runner/inspect/ensemble_app_inspector.dart';
 import 'package:ensemble_test_runner/models/test_document_keys.dart';
 import 'package:ensemble_test_runner/parser/ensemble_test_parser.dart';
@@ -213,8 +216,46 @@ class EnsembleTestValidator {
           ids[id] = relativePath;
         }
 
+        if (doc.containsKey('action')) {
+          try {
+            final base =
+                EnsembleTestParser.parseString(file.readAsStringSync());
+            final rows = base.scenarios.isEmpty
+                ? [const TestScenario(id: '', vars: {})]
+                : base.scenarios;
+            for (final row in rows) {
+              final test = row.id.isEmpty
+                  ? base
+                  : EnsembleTestParser.parseString(file.readAsStringSync(),
+                      scenario: row.vars, scenarioId: row.id);
+              final caseId = row.id.isEmpty ? id : '$id[${row.id}]';
+              final actionMocks = <String, Map<String, dynamic>>{};
+              final group = test.inlineMocks['actions'];
+              if (MockComposition.isActionMockGroup(group)) {
+                MockComposition.mergeActionMocks(
+                    actionMocks, group as Map, caseId);
+              }
+              validateActionTestSteps(
+                  test, TestMocks(actions: actionMocks), caseId);
+              final name = test.action!.name;
+              if (!applicationProvided) {
+                final target = File(p.join(
+                    appDir, inspection!.appPath, 'actions', '$name.yaml'));
+                if (!target.existsSync()) {
+                  add(ValidationSeverity.error, 'unknownAction',
+                      'Unknown global action "$name"',
+                      path: relativePath, testId: caseId);
+                }
+              }
+            }
+          } catch (error) {
+            add(ValidationSeverity.error, 'invalidActionTest', error.toString(),
+                path: relativePath, testId: id);
+          }
+        }
         final startScreen = doc['startScreen']?.toString();
-        if (!applicationProvided &&
+        if (!doc.containsKey('action') &&
+            !applicationProvided &&
             (startScreen == null || startScreen.isEmpty)) {
           add(
             ValidationSeverity.error,

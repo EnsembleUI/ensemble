@@ -6,6 +6,7 @@ import 'package:ensemble_test_runner/models/ensemble_test_models.dart';
 import 'package:ensemble_test_runner/runner/ensemble_test_harness.dart';
 import 'package:ensemble_test_runner/runner/test_runtime_state.dart';
 import 'package:ensemble_test_runner/runner/test_session.dart';
+import 'package:ensemble_test_runner/runner/global_action_runtime.dart';
 import 'package:flutter/widgets.dart';
 
 class EnsembleTestContext {
@@ -18,6 +19,8 @@ class EnsembleTestContext {
 
   /// Runtime env overrides applied via [setEnv] steps.
   final Map<String, dynamic> envOverrides = {};
+
+  GlobalActionRuntime? globalActionRuntime;
 
   final TestRuntimeState runtime = TestRuntimeState();
 
@@ -40,6 +43,7 @@ class EnsembleTestContext {
     final overlay = apiOverlay ??
         TestApiProviderOverlay(
           mocks: Map<String, MockAPIResponse>.from(testCase.mocks.apis),
+          requireMock: testCase.action != null,
         );
 
     final storage = testCase.initialState['storage'];

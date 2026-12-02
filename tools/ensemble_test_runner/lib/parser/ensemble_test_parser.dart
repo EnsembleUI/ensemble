@@ -6,6 +6,8 @@ import 'package:ensemble_test_runner/models/test_document_keys.dart';
 import 'package:ensemble_test_runner/parser/test_config_document_parser.dart';
 import 'package:ensemble_test_runner/parser/parser_value_decoder.dart';
 import 'package:ensemble_test_runner/parser/test_step_parser.dart';
+import 'package:ensemble_test_runner/mocks/mock_composition.dart';
+import 'package:ensemble_test_runner/parser/global_action_test_parser.dart';
 import 'package:yaml/yaml.dart';
 
 /// Parses test cases and suite configuration from test documents.
@@ -133,6 +135,25 @@ class EnsembleTestParser {
       throw EnsembleTestFailure('Each test must have an "id"');
     }
 
+    final action = map.containsKey('action')
+        ? parseGlobalAction(
+            ParserValueDecoder.unwrap(map['action'],
+                inputs: inputs, scenario: scenario, scenarioId: scenarioId),
+            scenarioId == null ? id : '$id[$scenarioId]',
+            template: scenarioId == null && map.containsKey('scenarios'))
+        : null;
+    if (action != null) {
+      for (final incompatible in [
+        'startScreen',
+        'startScreenInputs',
+        'session',
+        'setup'
+      ]) {
+        if (map.containsKey(incompatible))
+          throw EnsembleTestFailure(
+              'Action test "$id" cannot specify $incompatible');
+      }
+    }
     final startScreen = map['startScreen']?.toString();
     final hasStartScreen = startScreen != null && startScreen.isNotEmpty;
     final session = map['session']?.toString();
@@ -179,6 +200,7 @@ class EnsembleTestParser {
       id: id,
       sourcePath: sourcePath,
       type: map['type']?.toString(),
+      action: action,
       feature: map['feature']?.toString(),
       tags: ParserValueDecoder.toStringList(map['tags']),
       description: map['description']?.toString(),
@@ -254,7 +276,7 @@ class EnsembleTestParser {
     }
 
     final files = <String>[];
-    final inline = <String, dynamic>{};
+    var inline = <String, dynamic>{};
     for (final entry in node) {
       final value = ParserValueDecoder.unwrap(
         entry,
@@ -265,7 +287,8 @@ class EnsembleTestParser {
       if (value is String) {
         files.add(value);
       } else if (value is Map) {
-        inline.addAll(Map<String, dynamic>.from(value));
+        inline = MockComposition.mergeInlineLayers(
+            inline, Map<String, dynamic>.from(value));
       } else {
         throw EnsembleTestFailure(
           'Test "$testId" mocks entries must be .mock.json file paths or '

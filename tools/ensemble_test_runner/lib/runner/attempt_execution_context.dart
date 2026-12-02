@@ -35,7 +35,12 @@ final class AttemptExecutionContext {
     }
     final runtime = EnsembleTestContext.fromTestCase(
       test,
-      config: config,
+      config: test.action == null
+          ? config
+          : config.copyWith(
+              screenshots: const ScreenshotConfig(),
+              performance: const PerformanceConfig(enabled: false),
+            ),
       navigationFlow: NavigationFlowRecorder(),
     );
     runtime.runtime.attemptNumber = attempt.number;

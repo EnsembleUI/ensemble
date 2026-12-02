@@ -31,7 +31,14 @@ jobs:
         run: dart pub global activate melos
 
       - name: Bootstrap Melos
-        run: melos bootstrap
+        run: |
+          # The standalone network_engine package uses a newer Flutter SDK.
+          # This legacy matrix entry only needs the starter and its dependencies.
+          if [[ "${{ matrix.flutter-version }}" == "3.38.7" ]]; then
+            melos bootstrap --scope="ensemble_starter" --include-dependencies
+          else
+            melos bootstrap
+          fi
 
       - name: Create temporary keystore for Android signing
         if: matrix.platform == 'android'

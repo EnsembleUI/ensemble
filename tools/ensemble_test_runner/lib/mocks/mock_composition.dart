@@ -6,6 +6,7 @@ import 'package:ensemble_test_runner/src/benchmark_measurement.dart';
 import 'dart:convert';
 
 import 'package:ensemble_test_runner/models/ensemble_test_models.dart';
+import 'package:ensemble_test_runner/parser/global_action_test_parser.dart';
 
 /// Resolves mock JSON documents that use `$extends` and `$merge`.
 ///
@@ -42,6 +43,7 @@ class MockComposition {
     required String Function(String fromAssetPath, String relativePath)
         resolveAssetPath,
     Set<String>? resolving,
+    Map<String, Map<String, dynamic>>? actionMocks,
   }) async {
     return await RunnerBenchmark.async('mock', 'resolveFile', () async {
       final assetPath = resolveAssetPath(testAssetPath, mockFilePath);
@@ -75,6 +77,7 @@ class MockComposition {
           assetLoader: assetLoader,
           resolveAssetPath: resolveAssetPath,
           resolving: stack,
+          actionMocks: actionMocks,
         );
       } finally {
         stack.remove(assetPath);
@@ -91,6 +94,7 @@ class MockComposition {
     required String Function(String fromAssetPath, String relativePath)
         resolveAssetPath,
     Set<String>? resolving,
+    Map<String, Map<String, dynamic>>? actionMocks,
   }) async {
     return await RunnerBenchmark.async('mock', 'resolveDocument', () async {
       final raw = <String, Map<String, dynamic>>{};
@@ -104,6 +108,7 @@ class MockComposition {
             assetLoader: assetLoader,
             resolveAssetPath: resolveAssetPath,
             resolving: resolving,
+            actionMocks: actionMocks,
           );
           mergeApiMaps(
             raw,
@@ -116,6 +121,12 @@ class MockComposition {
       for (final entry in doc.entries) {
         final apiName = entry.key.toString();
         if (apiName == extendsKey) continue;
+        if (apiName == 'actions' &&
+            actionMocks != null &&
+            isActionMockGroup(entry.value)) {
+          mergeActionMocks(actionMocks, entry.value as Map, sourceLabel);
+          continue;
+        }
         if (entry.value is! Map) {
           throw EnsembleTestFailure(
             'Mock for API "$apiName" in "$sourceLabel" must be a map',
@@ -132,6 +143,44 @@ class MockComposition {
       }
       return raw;
     });
+  }
+
+  /// Existing mocks can target an API literally named "actions".
+  static bool isActionMockGroup(dynamic value) =>
+      value is Map &&
+      (value.isEmpty ||
+          !value.keys.every(const {
+            'body',
+            'statusCode',
+            'headers',
+            'delayMs',
+            'responses',
+            mergeKey
+          }.contains));
+
+  static void mergeActionMocks(
+      Map<String, Map<String, dynamic>> target, Map incoming, String source) {
+    for (final entry in incoming.entries) {
+      final name = entry.key;
+      if (name is! String || name.trim().isEmpty)
+        throw EnsembleTestFailure(
+            '$source: mocks.actions requires non-empty action names');
+      target[name] = parseActionMock(
+          deepCopy(entry.value), '$source: mocks.actions.$name');
+    }
+  }
+
+  /// Combine inline layers without replacing unrelated action definitions.
+  static Map<String, dynamic> mergeInlineLayers(
+      Map<String, dynamic> base, Map<String, dynamic> overlay) {
+    final previous = base['actions'];
+    final next = overlay['actions'];
+    return {
+      ...base,
+      ...overlay,
+      if (isActionMockGroup(previous) && isActionMockGroup(next))
+        'actions': {...previous as Map, ...next as Map},
+    };
   }
 
   /// Merges [incoming] into [target]. Entries with `$merge` patch the existing

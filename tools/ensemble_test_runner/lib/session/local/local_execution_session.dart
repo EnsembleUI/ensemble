@@ -60,6 +60,7 @@ class LocalTestExecutionSession implements TestExecutionSession {
           services: services,
           harness: harness,
           permissions: permissions,
+          hasGlobalAction: context.globalActionRuntime != null,
         ),
         registry = ObservationRegistry(),
         queue = LeafCommandQueue(),
@@ -414,6 +415,9 @@ class LocalTestExecutionSession implements TestExecutionSession {
   }
 
   String _assertionDomain(String name) {
+    if (name.startsWith('expectAction')) {
+      return 'globalAction';
+    }
     if (name.startsWith('expectApi')) return 'api';
     if (name.contains('Storage')) return 'storage';
     if (name.contains('Script') || name.contains('Console')) return 'script';

@@ -42,6 +42,7 @@ class ScopeManager extends IsScopeManager with ViewBuilder, PageBindingManager {
   final DataContext _dataContext;
   final PageData pageData;
   ScopeManager? _parent;
+  ScopeManager? get parent => _parent;
   List<ParsedCode>? importedCode;
 
   // TODO: have proper root scope

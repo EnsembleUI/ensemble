@@ -2,7 +2,7 @@
 
 import 'dart:async';
 
-import 'package:ensemble/framework/tv/apple_tv_scroll.dart';
+import 'package:ensemble/action/action_execution_interceptor.dart';
 import 'package:ensemble/action/face_camera_actions.dart';
 import 'package:ensemble/action/navigation_action.dart';
 import 'package:ensemble/action/upload_files_action.dart';
@@ -20,6 +20,7 @@ import 'package:ensemble/framework/stub/camera_manager.dart';
 import 'package:ensemble/framework/stub/face_camera_manager.dart';
 import 'package:ensemble/framework/theme/theme_loader.dart';
 import 'package:ensemble/framework/theme_manager.dart';
+import 'package:ensemble/framework/tv/apple_tv_scroll.dart';
 import 'package:ensemble/framework/tv/tv_focus_provider.dart';
 import 'package:ensemble/framework/view/data_scope_widget.dart';
 import 'package:ensemble/framework/view/page.dart' as ensemble;
@@ -75,6 +76,9 @@ class ScreenController {
 
   /// get the ScopeManager given the context
   ScopeManager? getScopeManager(BuildContext context) {
+    final executionScope = ActionExecutionInterceptor.current?.currentScope;
+    if (executionScope != null) return executionScope;
+
     // get the current scope of the widget that invoked this. It gives us
     // the data context to evaluate expression
     ScopeManager? scopeManager = DataScopeWidget.getScope(context);
@@ -203,6 +207,24 @@ class ScreenController {
       context = scopeManager.dataContext.buildContext;
     }
 
+    final interceptor = ActionExecutionInterceptor.current;
+    if (interceptor != null) {
+      return runZoned(
+        () => interceptor.dispatch(
+            context,
+            scopeManager,
+            action,
+            () => _execute(context, action, apiMap, scopeManager,
+                isolated: true)),
+        zoneValues: {_executionScopeZoneKey: scopeManager},
+      );
+    }
+    return _execute(context, action, apiMap, scopeManager);
+  }
+
+  Future<void> _execute(BuildContext context, EnsembleAction action,
+      Map<String, YamlMap>? apiMap, ScopeManager scopeManager,
+      {bool isolated = false}) async {
     // Automatically configure and resolve styles for actions that use HasStyles
     EnsembleThemeManager().applyActionStyles(context, scopeManager, action);
 
@@ -574,7 +596,8 @@ class ScreenController {
     }
     // catch-all. All Actions should just be using this
     else {
-      action.execute(context, scopeManager);
+      final execution = action.execute(context, scopeManager);
+      if (isolated) await execution;
     }
   }
 
