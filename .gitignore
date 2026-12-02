@@ -8,6 +8,12 @@ pubspec_overrides.yaml
 /starter/android/app/src/main/kotlin
 /starter/ios/Flutter
 starter/ios/Runner.xcodeproj/project.pbxproj
+# Apple TV starter: files flutter-tvos generates on build
+/starter/tvos/Flutter
+/starter/tvos/Pods
+starter/tvos/Podfile.lock
+starter/tvos/Runner/GeneratedPluginRegistrant.*
+starter/tvos/Runner.xcworkspace/xcshareddata/swiftpm
 /node_modules
 starter/node_modules
 starter/package-lock.json
