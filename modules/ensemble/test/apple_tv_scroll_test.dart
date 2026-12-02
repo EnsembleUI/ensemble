@@ -8,7 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 /// Apple TV scrolling must match Android TV: lists clamp, and the tvOS focus
 /// engine can't move them through semantics actions (it did, in 0.5 px steps,
-/// on a Sports lane: a visible jerk). Other platforms keep their default.
+/// on a horizontal list: a visible jerk). Other platforms keep their default.
 
 class _Lane {
   _Lane(this.controller, this.cards);
@@ -193,8 +193,8 @@ void main() {
 
     testWidgets('screens on the host app\'s navigator are covered too',
         (tester) async {
-      // Sports' tournament page (asExternal): the engine jumped its list to
-      // twice its scroll range.
+      // An asExternal screen: the engine jumped its list to twice its
+      // scroll range.
       final handle = tester.ensureSemantics();
       final lane = await _pumpLane(tester, external: true);
       final physics = lane.controller.position.physics;

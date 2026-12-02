@@ -14,9 +14,12 @@ import 'package:flutter/widgets.dart';
 /// handled, Menu stops there. Otherwise the system Back goes ahead as before.
 /// This is the same order as on Android TV.
 ///
-/// Call [install] before `runApp`: Flutter asks Back listeners in the order
-/// they were registered, and the app's own Navigator listener is registered
-/// when the app is built. Does nothing outside Apple TV.
+/// Flutter asks Back listeners in the order they were registered, so the
+/// bridge must be registered before the app's Navigator. `EnsembleApp`
+/// installs it itself, before it builds its own Navigator. A host app that
+/// shows `EnsembleApp` inside its own app must call [install] before `runApp`,
+/// because the host's Navigator exists before Ensemble starts. Does nothing
+/// outside Apple TV.
 class AppleTVBackBridge with WidgetsBindingObserver {
   AppleTVBackBridge._();
 
@@ -32,6 +35,9 @@ class AppleTVBackBridge with WidgetsBindingObserver {
     _instance = AppleTVBackBridge._();
     WidgetsBinding.instance.addObserver(_instance!);
   }
+
+  @visibleForTesting
+  static bool get debugIsInstalled => _instance != null;
 
   @visibleForTesting
   static void debugUninstall() {

@@ -9,7 +9,7 @@ import 'package:flutter/material.dart';
 //    implicit scrolling gets a `scrollToOffset` semantics action, which jumps
 //    the list (`position.jumpTo`), and `showOnScreen` may scroll it too. The
 //    focus engine uses them while Ensemble's TV focus code is scrolling the
-//    same list. Measured on a Sports lane that can scroll 5 px: the engine
+//    same list. Measured on a horizontal list that can scroll 5 px: the engine
 //    moved it 11 times in 0.5 px steps, which shows as a jerk. Android TV
 //    has no semantics unless TalkBack is on, so it never happens there.
 //    Turning implicit scrolling off removes both. Explicit scrolling

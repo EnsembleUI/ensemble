@@ -8,7 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 /// Every scenario runs twice on the same 960x540 layout:
 /// - Android TV: a 960x540 screen, no scaling.
 /// - Apple TV: a 1920x1080 screen where the host renders the 960x540 layout
-///   and scales it up 2x with a FittedBox (what the KPN app does on tvOS).
+///   and scales it up 2x with a FittedBox.
 ///
 /// Before the fix, Ensemble compared screen positions (which include the 2x)
 /// with sizes and scroll offsets (which don't), so on Apple TV visible items
@@ -26,7 +26,7 @@ const double _heroHeight = 300;
 const double _heroButtonTop = 266;
 const double _heroButtonHeight = 34;
 
-/// A row of focusable cards with a 48 px leading margin, like a Sports lane.
+/// A row of focusable cards with a 48 px leading margin.
 const double _laneTop = _heroHeight;
 const double _laneHeight = 174;
 const double _laneMargin = 48;
@@ -133,8 +133,8 @@ Future<_Page> _pumpPage(WidgetTester tester, _Host host) async {
   );
 
   if (host.scale != 1) {
-    // The host's scaling, as in the KPN app on tvOS: the 960x540 layout is
-    // stretched to fill the whole screen.
+    // The host's scaling: the 960x540 layout is stretched to fill the whole
+    // screen.
     content = SizedBox.expand(
       child: FittedBox(
         fit: BoxFit.fill,
@@ -180,7 +180,7 @@ void main() {
       group('page (vertical)', () {
         testWidgets('a visible hero button does not scroll the page',
             (tester) async {
-          // The Sports bug: focus on the hero made the page jump down.
+          // Bug: focus on the hero made the page jump down.
           final page = await _pumpPage(tester, host);
 
           scrollVerticalOnly(page.pageScrollable, page.box(page.heroButton),
@@ -224,7 +224,7 @@ void main() {
 
         testWidgets('carousel-style refocus does not bounce the page',
             (tester) async {
-          // The Sports bug: each autoplay slide re-focused the hero and the
+          // Bug: each autoplay slide re-focused the hero and the
           // page jumped 0 -> 504 -> 0 -> 504.
           final page = await _pumpPage(tester, host);
 
@@ -264,7 +264,7 @@ void main() {
       group('lane (horizontal, fixed focus position)', () {
         testWidgets('the first card keeps the lane\'s leading margin',
             (tester) async {
-          // The Sports bug: the first card looked 96 px in, so the lane
+          // Bug: the first card looked 96 px in, so the lane
           // scrolled 48 px and the card touched the left edge.
           final page = await _pumpPage(tester, host);
 
