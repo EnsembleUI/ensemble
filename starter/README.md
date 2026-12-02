@@ -126,6 +126,13 @@ When hosting on your server, follow the following steps.
 Use [Android Studio](https://developer.android.com/studio) to open this project and run `main.dart`.
 To incorporate Ensemble pages into your existing Flutter app, see `lib/integrate_existing_app_with_Ensemble.dart`.
 
+## Apple TV (tvOS)
+The starter includes an Apple TV project in `tvos/`. Apple TV builds use [flutter-tvos](https://github.com/fluttertv/flutter-tvos) instead of `flutter`:
+- Enable the modules your app needs first, then run `npm run hasAppleTV`. This turns on the Apple TV versions of the plugins in `pubspec.yaml`. Run it again after enabling more modules. `npm run hasAppleTV disable=true` turns them off again.
+- Run `flutter-tvos run -d <Apple TV simulator id>`.
+
+Normal Android, iOS and web builds are not affected. Setup, Firebase, TestFlight and which plugins work on Apple TV: [doc/APPLE_TV.md](../doc/APPLE_TV.md).
+
 ## Build Tips
 ### Windows
 - If any issue is faced on `flutter pub get`, clean Pub cache either by running `flutter pub cache clean` command or emptying the contents of 'C:\Users\username\AppData\Local\Pub\Cache' directory.
