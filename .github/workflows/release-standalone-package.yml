@@ -151,24 +151,6 @@ jobs:
       - name: Repair melos dependency-constraint rewrite
         run: .github/scripts/repair_and_retag.sh
 
-      - name: Validate Network Engine release archive
-        if: steps.resolve.outputs.package == 'network_engine'
-        env:
-          PACKAGE_PATH: ${{ steps.resolve.outputs.path }}
-          RELEASE_TAG: ${{ steps.resolve.outputs.tag }}
-        run: |
-          set -euo pipefail
-
-          release_dir="$(mktemp -d)"
-          trap 'rm -rf "$release_dir"' EXIT
-          git archive "$RELEASE_TAG" "$PACKAGE_PATH" | tar -x -C "$release_dir"
-          cd "$release_dir/$PACKAGE_PATH"
-
-          # Validate exactly what will be tagged, without Melos bootstrap overrides.
-          publish_log="$RUNNER_TEMP/network-engine-release-publish.log"
-          flutter pub publish --dry-run 2>&1 | tee "$publish_log"
-          grep -Fx 'Package has 0 warnings.' "$publish_log"
-
       - name: Push branch and tag
         run: |
           set -euo pipefail

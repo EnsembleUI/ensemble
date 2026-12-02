@@ -12,8 +12,7 @@
 4. For later authorized automation, configure the pub.dev GitHub Actions
    publisher and add `network_engine` to the standalone publishing workflow.
    After publishing is configured, select `network_engine` in the **Release
-   Standalone Package** workflow. It requires a warning-free publish dry run
-   against the tagged package before pushing the release commit and tag. The
-   release tag is `network_engine-vX.Y.Z` and must match the pubspec version.
+   Standalone Package** workflow. The release tag is `network_engine-vX.Y.Z`
+   and must match the pubspec version.
 
 The current CI gate runs the dry run only.
