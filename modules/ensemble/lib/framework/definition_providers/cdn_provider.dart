@@ -288,9 +288,7 @@ class CdnDefinitionProvider extends DefinitionProvider {
       }
 
       if (isAppleTV && batched != null) {
-        cachedManifest = await _readAppleTVManifest(
-            savedPlain:
-                batched.length == 3 && batched[2] == _appleTVPlainMarker);
+        cachedManifest = await _readAppleTVManifest();
         if (cachedManifest == null) {
           // The file was purged or never written. Forget the ETag and
           // timestamp too, or the next check would skip the fetch (or get a
@@ -328,9 +326,7 @@ class CdnDefinitionProvider extends DefinitionProvider {
         // ETag and timestamp in prefs. The file holds the encrypted envelope
         // as fetched, so the manifest's secrets are not on disk in plain text.
         await _writeAppleTVManifest(encryptedEnvelope ?? manifestJson);
-        // Records that a plain copy is expected (the CDN served no encrypted
-        // manifest), so it is kept even when a key is configured.
-        manifestJson = encryptedEnvelope == null ? _appleTVPlainMarker : '';
+        manifestJson = '';
       }
       await prefs.setStringList(
         _artifactCacheKey,
@@ -377,11 +373,7 @@ class CdnDefinitionProvider extends DefinitionProvider {
     return io.File('${dir.path}/ensemble_cdn/$appId/manifest.json');
   }
 
-  /// Stored in prefs instead of the manifest when the Apple TV file holds a
-  /// plain manifest on purpose.
-  static const _appleTVPlainMarker = 'apple-tv-plain-file';
-
-  Future<String?> _readAppleTVManifest({required bool savedPlain}) async {
+  Future<String?> _readAppleTVManifest() async {
     try {
       final file = await _appleTVManifestFile();
       if (file == null || !await file.exists()) return null;
@@ -389,12 +381,6 @@ class CdnDefinitionProvider extends DefinitionProvider {
       if (content.isEmpty) return null;
       if (_isEncryptedEnvelope(content)) {
         return _decryptEncryptedManifestEnvelope(content);
-      }
-      if (_hasEncryptionKey() && !savedPlain) {
-        // A plain copy where an encrypted one is expected (e.g. written by an
-        // older build). Drop it so the next fetch stores the envelope.
-        await file.delete();
-        return null;
       }
       return content;
     } catch (e) {
@@ -423,9 +409,7 @@ class CdnDefinitionProvider extends DefinitionProvider {
     await file.parent.create(recursive: true);
     // Write a temp file and rename it, so a kill mid-write can't leave a
     // truncated manifest behind.
-    // A unique name, so overlapping refreshes can't write the same temp file.
-    final temp =
-        io.File('${file.path}.${DateTime.now().microsecondsSinceEpoch}.tmp');
+    final temp = io.File('${file.path}.tmp');
     await temp.writeAsString(manifestJson, flush: true);
     await temp.rename(file.path);
   }

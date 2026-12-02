@@ -58,23 +58,16 @@ class AppleTVBackBridge with WidgetsBindingObserver {
     final timeStamp = Duration(
       microseconds: DateTime.now().microsecondsSinceEpoch,
     );
-    var handled = false;
-    try {
-      _dispatch(KeyDownEvent(
-        physicalKey: _physicalKey,
-        logicalKey: LogicalKeyboardKey.goBack,
-        timeStamp: timeStamp,
-      ));
-    } finally {
-      // Always send the key-up, even if a key-down handler threw, so the key
-      // isn't left marked as pressed.
-      handled = _dispatch(KeyUpEvent(
-        physicalKey: _physicalKey,
-        logicalKey: LogicalKeyboardKey.goBack,
-        timeStamp: timeStamp,
-      ));
-    }
-    return handled;
+    _dispatch(KeyDownEvent(
+      physicalKey: _physicalKey,
+      logicalKey: LogicalKeyboardKey.goBack,
+      timeStamp: timeStamp,
+    ));
+    return _dispatch(KeyUpEvent(
+      physicalKey: _physicalKey,
+      logicalKey: LogicalKeyboardKey.goBack,
+      timeStamp: timeStamp,
+    ));
   }
 
   /// Dispatches [event] the way the engine's key events are dispatched:
