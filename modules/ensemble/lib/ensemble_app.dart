@@ -21,6 +21,7 @@ import 'package:ensemble/framework/theme_manager.dart';
 import 'package:ensemble/framework/tv/apple_tv.dart';
 import 'package:ensemble/framework/tv/apple_tv_back_bridge.dart';
 import 'package:ensemble/framework/tv/apple_tv_scroll.dart';
+import 'package:ensemble/framework/tv/apple_tv_size.dart';
 import 'package:ensemble/framework/tv/tv_focus_provider.dart';
 import 'package:ensemble/framework/widget/error_screen.dart';
 import 'package:ensemble/framework/widget/screen.dart';
@@ -537,10 +538,16 @@ class EnsembleAppState extends State<EnsembleApp> with WidgetsBindingObserver {
         final appChild = widget.isPreview
             ? DevicePreview.appBuilder(context, child)
             : (child ?? SizedBox.shrink());
-        return DefaultAssetBundle(
+        final bundled = DefaultAssetBundle(
           bundle: EnsembleAssetBundle(parent: DefaultAssetBundle.of(context)),
           child: appChild,
         );
+        // Wrapping the navigator here also scales dialogs and pushed screens.
+        return isAppleTV &&
+                appleTVAndroidTVSizeEnabled(config.envOverrides,
+                    config.definitionProvider.getAppConfig()?.envVariables)
+            ? AppleTVAndroidTVSize(child: bundled)
+            : bundled;
       },
     );
 
