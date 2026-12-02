@@ -98,6 +98,25 @@ void main() {
       expect(HardwareKeyboard.instance.physicalKeysPressed, isEmpty);
     });
 
+    testWidgets('a key-down handler that throws still gets the key-up',
+        (tester) async {
+      final seen = await _pumpSecondRoute(tester, (e) {
+        if (e is KeyDownEvent) throw StateError('handler failed');
+        return KeyEventResult.handled;
+      });
+
+      Object? error;
+      try {
+        AppleTVBackBridge.dispatchBackKey();
+      } catch (e) {
+        error = e;
+      }
+
+      expect(error, isA<StateError>());
+      expect(seen.map((e) => e.runtimeType), [KeyDownEvent, KeyUpEvent]);
+      expect(HardwareKeyboard.instance.physicalKeysPressed, isEmpty);
+    });
+
     testWidgets('install twice registers one listener', (tester) async {
       AppleTVBackBridge.install();
       final seen = await _pumpSecondRoute(

@@ -20,6 +20,9 @@ bool? debugIsAppleTVOverride;
 /// Documents fail and Application Support can't be created. The tvOS
 /// simulator allows both, so this only shows on hardware. Caches can be
 /// purged by the system, so anything stored here must be re-fetchable.
+/// That includes app storage (GetStorage): on Apple TV it can be cleared
+/// when the device is low on space, so apps must not rely on it to keep data
+/// such as a login for good.
 ///
 /// Returns null on other platforms so callers keep their current default.
 Future<Directory?> appleTVStorageDirectory() async {

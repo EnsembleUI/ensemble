@@ -59,20 +59,69 @@ void main() {
     expect(reloaded.lastUpdatedAtForTesting, 100);
   });
 
-  test('drops a plain cached copy when a key is configured', () async {
+  test('drops a plain copy where an encrypted one is expected', () async {
     const appId = 'apple-tv-plain';
     final provider = CdnDefinitionProvider(appId);
     await provider.saveCachedStateForTesting(
       _manifestJson,
       etag: 'etag-a',
       lastUpdatedAt: 100,
+      encryptedEnvelope: _envelope(_manifestJson, key),
     );
-    expect(manifestFile(appId).readAsStringSync(), contains(_secretMarker));
+    // A plain copy, e.g. written by an older build.
+    manifestFile(appId).writeAsStringSync(_manifestJson);
 
     final reloaded = CdnDefinitionProvider(appId);
     await reloaded.loadCachedStateForTesting();
     expect(reloaded.lastUpdatedAtForTesting, isNull);
     expect(manifestFile(appId).existsSync(), isFalse);
+  });
+
+  test('keeps the plain manifest when the CDN serves no encrypted one',
+      () async {
+    // A key is configured, but the CDN fell back to the plain manifest, so
+    // there is no envelope to store.
+    const appId = 'apple-tv-plain-fallback';
+    final provider = CdnDefinitionProvider(appId);
+    await provider.saveCachedStateForTesting(
+      _manifestJson,
+      etag: 'etag-a',
+      lastUpdatedAt: 100,
+    );
+
+    for (var launch = 0; launch < 2; launch++) {
+      final reloaded = CdnDefinitionProvider(appId);
+      await reloaded.loadCachedStateForTesting();
+      expect(reloaded.lastUpdatedAtForTesting, 100);
+      expect(manifestFile(appId).existsSync(), isTrue);
+    }
+  });
+
+  test('overlapping saves leave one complete manifest', () async {
+    const appId = 'apple-tv-overlap';
+    final provider = CdnDefinitionProvider(appId);
+    final envelope = _envelope(_manifestJson, key);
+    await Future.wait([
+      for (var i = 0; i < 5; i++)
+        provider.saveCachedStateForTesting(
+          _manifestJson,
+          etag: 'etag-$i',
+          lastUpdatedAt: 100 + i,
+          encryptedEnvelope: envelope,
+        ),
+    ]);
+
+    expect(manifestFile(appId).readAsStringSync(), envelope);
+    expect(
+      manifestFile(appId)
+          .parent
+          .listSync()
+          .where((f) => f.path.endsWith('.tmp')),
+      isEmpty,
+    );
+    final reloaded = CdnDefinitionProvider(appId);
+    await reloaded.loadCachedStateForTesting();
+    expect(reloaded.lastUpdatedAtForTesting, isNotNull);
   });
 
   test('treats an envelope it cannot decrypt as no cache', () async {
