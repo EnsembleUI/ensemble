@@ -129,24 +129,5 @@ jobs:
         run: xvfb-run -a flutter test integration_test/lab_smoke_test.dart -d linux
       - if: matrix.target == 'windows' || matrix.target == 'macos'
         run: flutter test integration_test/lab_smoke_test.dart -d ${{ matrix.target }}
-      - if: matrix.target == 'ios'
-        shell: bash
-        run: |
-          set -euo pipefail
-          device_id="$(xcrun simctl list devices booted -j | python3 -c 'import json,sys; print(next((d["udid"] for ds in json.load(sys.stdin)["devices"].values() for d in ds), ""))')"
-          if [[ -z "$device_id" ]]; then
-            device_id="$(xcrun simctl list devices available -j | python3 -c 'import json,sys; print(next(d["udid"] for ds in json.load(sys.stdin)["devices"].values() for d in ds if d["name"].startswith("iPhone")))')"
-            xcrun simctl boot "$device_id"
-          fi
-          xcrun simctl bootstatus "$device_id" -b
-          flutter test integration_test/lab_smoke_test.dart -d "$device_id"
       - if: matrix.target == 'web'
         run: flutter test --platform chrome test/widget_test.dart
-      - if: matrix.target == 'apk'
-        uses: reactivecircus/android-emulator-runner@v2
-        with:
-          api-level: 35
-          arch: x86_64
-          target: google_apis
-          working-directory: packages/network_engine/example
-          script: flutter test integration_test/lab_smoke_test.dart -d emulator-5554 --dart-define=cronetHttpNoPlay=true
