@@ -22,6 +22,7 @@ import 'package:ensemble_test_runner/models/ensemble_test_models.dart';
 import 'package:ensemble_test_runner/runner/app_session_snapshot.dart';
 import 'package:ensemble_test_runner/runner/ensemble_test_context.dart';
 import 'package:ensemble_test_runner/runner/event_driven_settler.dart';
+import 'package:ensemble_test_runner/runner/global_action_launch.dart';
 import 'package:ensemble_test_runner/runner/test_font_loader.dart';
 import 'package:ensemble_test_runner/runner/live_async_call.dart';
 import 'package:ensemble_test_runner/runner/test_app_metadata.dart';
@@ -404,11 +405,13 @@ class EnsembleTestHarness {
       ScreenTracker().clearAll();
       await beforeBootstrap?.call();
 
-      await applyViewport(
-        tester,
-        ctx,
-        screenshotDevice: screenshotDeviceForTestCase(testCase, ctx.config),
-      );
+      if (testCase.action == null) {
+        await applyViewport(
+          tester,
+          ctx,
+          screenshotDevice: screenshotDeviceForTestCase(testCase, ctx.config),
+        );
+      }
       var config = existingConfig ?? await buildConfig();
       Ensemble().setEnsembleConfig(config);
       final bootstrapped = await LiveAsyncCallSupport.runUntracked(
@@ -432,6 +435,10 @@ class EnsembleTestHarness {
       }
       config = bootstrapped;
 
+      if (testCase.action != null) {
+        await runGlobalActionAttempt(tester, ctx, config);
+        return config;
+      }
       final startScreen = testCase.startScreen;
       if (startScreen == null || startScreen.isEmpty) {
         throw EnsembleTestFailure(

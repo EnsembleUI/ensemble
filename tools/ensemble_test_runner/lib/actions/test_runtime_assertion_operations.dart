@@ -1,6 +1,7 @@
 import 'package:ensemble_test_runner/actions/runtime_operation_input.dart';
 import 'package:ensemble_test_runner/actions/test_service_expectations.dart';
 import 'package:ensemble_test_runner/assertions/assertion_engine.dart';
+import 'package:ensemble_test_runner/assertions/global_action_expectations.dart';
 import 'package:ensemble_test_runner/models/ensemble_test_models.dart';
 import 'package:ensemble_test_runner/src/core/operation_input.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -35,6 +36,9 @@ final class TestRuntimeAssertionOperations {
 
   late final Map<String, Future<bool> Function(OperationInput)>
       operationHandlers = Map.unmodifiable({
+    'assertion.actionCalled': _expectGlobalAction,
+    'assertion.actionNotCalled': _expectGlobalAction,
+    'assertion.actionEvent': _expectGlobalAction,
     'assertion.apiCalled': _expectApiCalled,
     'assertion.apiNotCalled': _expectApiNotCalled,
     'assertion.apiCallOrder': _expectApiCallOrder,
@@ -104,6 +108,17 @@ final class TestRuntimeAssertionOperations {
       step.arguments['equals'],
       description: RuntimeOperationInput.targetDescription(step),
     );
+    return true;
+  }
+
+  Future<bool> _expectGlobalAction(OperationInput step) async {
+    final context = expectations.context;
+    final runtime = context.globalActionRuntime;
+    if (runtime == null) {
+      throw EnsembleTestFailure(
+          '${step.operationName} requires an action test.');
+    }
+    checkGlobalActionExpectation(step, runtime, context.testCase.id);
     return true;
   }
 

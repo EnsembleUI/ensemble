@@ -775,6 +775,35 @@ abstract final class TestStepRegistry {
       handlerKey: 'environment.resetApiCalls',
       requiredCapabilities: const {'api'},
     ),
+    'expectActionCalled': TestStepRegistryEntry(
+      category: TestStepCategory.actionAssertion,
+      executionKind: TestStepExecutionKind.assertion,
+      tier: TestStepTier.core,
+      argKind: TestStepArgKind.actionCalled,
+      description:
+          'Assert a nested global action was called with matching inputs',
+      example: const {'name': 'validateProfile', 'times': 1},
+      handlerKey: 'assertion.actionCalled',
+    ),
+    'expectActionNotCalled': TestStepRegistryEntry(
+      category: TestStepCategory.actionAssertion,
+      executionKind: TestStepExecutionKind.assertion,
+      tier: TestStepTier.core,
+      argKind: TestStepArgKind.actionNotCalled,
+      description:
+          'Assert no nested global action call matches the given inputs',
+      example: const {'name': 'fetchProfile'},
+      handlerKey: 'assertion.actionNotCalled',
+    ),
+    'expectActionEvent': TestStepRegistryEntry(
+      category: TestStepCategory.actionAssertion,
+      executionKind: TestStepExecutionKind.assertion,
+      tier: TestStepTier.core,
+      argKind: TestStepArgKind.actionEvent,
+      description: 'Assert the target global action emitted an event',
+      example: const {'name': 'onSuccess'},
+      handlerKey: 'assertion.actionEvent',
+    ),
     'expectApiCalled': TestStepRegistryEntry(
       category: TestStepCategory.apiAssertion,
       executionKind: TestStepExecutionKind.assertion,

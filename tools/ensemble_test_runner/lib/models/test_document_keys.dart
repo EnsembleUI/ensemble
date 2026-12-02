@@ -13,6 +13,7 @@ abstract final class TestDocumentKeys {
     'priority',
     'parallel',
     'retry',
+    'action',
     'startScreen',
     'startScreenInputs',
     'session',

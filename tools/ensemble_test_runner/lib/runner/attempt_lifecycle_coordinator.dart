@@ -115,6 +115,10 @@ final class AttemptLifecycleCoordinator {
     required Future<T> Function(P prepared, L launched) execute,
   }) async {
     final runtime = attemptContext.runtime;
+    if (runtime.testCase.action != null) {
+      final prepared = await prepare();
+      return execute(prepared, await launch(prepared));
+    }
     await runtime.navigationFlow.startListeningWhenReady();
     final prepared = await prepare();
     final launched = await launchAndBeginTest(

@@ -25,5 +25,7 @@ flutter:
   uses-material-design: true
   assets:
     - ensemble/
+    - ensemble/apps/helloApp/.manifest.json
+    - ensemble/apps/helloApp/actions/
     - ensemble/apps/helloApp/screens/Goodbye.yaml
     - ensemble/apps/helloApp/screens/Hello Home.yaml

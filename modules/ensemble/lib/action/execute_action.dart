@@ -1,3 +1,4 @@
+import 'package:ensemble/action/action_execution_interceptor.dart';
 import 'package:ensemble/action/action_scope_util.dart';
 import 'package:ensemble/framework/action.dart';
 import 'package:ensemble/framework/error_handling.dart';
@@ -52,8 +53,21 @@ class ExecuteActionAction extends EnsembleAction {
 
   /// Runs this action and resolves and runs a reusable action definition.
   @override
-  Future<dynamic> execute(
-      BuildContext context, ScopeManager scopeManager) async {
+  Future<dynamic> execute(BuildContext context, ScopeManager scopeManager) =>
+      ActionExecutionInterceptor.current == null
+          ? executeDefinition(context, scopeManager)
+          : ActionExecutionInterceptor.current!.invokeReusable(
+              context,
+              ActionExecutionInterceptor.current!.currentScope ?? scopeManager,
+              this);
+
+  /// Run a reusable definition with the same input binding and caller handlers.
+  /// Hosts may substitute its body without initializing body-owned resources.
+  Future<dynamic> executeDefinition(
+      BuildContext context, ScopeManager scopeManager,
+      {EnsembleAction? replacementBody,
+      void Function(String, dynamic)? onInputBound,
+      void Function(ScopeManager)? onScopePrepared}) async {
     final Map<String, YamlMap>? actionsMap = scopeManager.pageData.actionsMap;
     if (actionsMap == null || actionsMap.isEmpty) {
       throw LanguageError(
@@ -77,8 +91,9 @@ class ExecuteActionAction extends EnsembleAction {
       }
     }
 
+    final scopeDefinition = replacementBody == null ? definition : YamlMap();
     final Map<String, YamlMap>? actionApiMap =
-        ActionScopeUtil.parseApiMap(definition);
+        ActionScopeUtil.parseApiMap(scopeDefinition);
     final Map<String, YamlMap?>? apiSnapshot =
         ActionScopeUtil.snapshotPageApisForAction(scopeManager, actionApiMap);
     PreparedActionScope? preparedScope;
@@ -87,12 +102,18 @@ class ExecuteActionAction extends EnsembleAction {
       // Build a child scope with optional Import, API, Global, and input parameters
       final currentScope = ActionScopeUtil.prepareScope(
         parentScope: scopeManager,
-        definition: definition,
+        definition: scopeDefinition,
+        onInputBound: onInputBound,
         parameters: parameters,
         callInputs: rawInputs ?? const {},
         eventHandlers: eventHandlers,
       );
       preparedScope = currentScope;
+      onScopePrepared?.call(currentScope.scope);
+      if (replacementBody != null) {
+        return await ScreenController().executeActionWithScope(
+            context, currentScope.scope, replacementBody);
+      }
 
       // Now resolve and execute the inner Action tree.
       final dynamic bodyNode = definition['body'];

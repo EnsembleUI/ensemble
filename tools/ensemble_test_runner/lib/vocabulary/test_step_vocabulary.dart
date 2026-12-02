@@ -21,6 +21,7 @@ enum TestStepCategory {
   navigation,
   apiMock,
   apiAssertion,
+  actionAssertion,
   storage,
   runtime,
   script,

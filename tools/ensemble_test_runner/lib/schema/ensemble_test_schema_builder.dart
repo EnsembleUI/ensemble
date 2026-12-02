@@ -58,6 +58,39 @@ class EnsembleTestSchemaBuilder {
   static Map<String, dynamic> _inlineMocksDef() => {
         'type': 'object',
         'properties': {
+          'actions': {
+            'anyOf': [
+              {'\$ref': '#/\$defs/mockResponse'},
+              {
+                'type': 'object',
+                'additionalProperties': {
+                  'type': 'object',
+                  'additionalProperties': false,
+                  'properties': {
+                    'events': _mapOrPlaceholderDef(),
+                    'responses': {
+                      'type': 'array',
+                      'minItems': 1,
+                      'items': {
+                        'type': 'object',
+                        'required': ['events'],
+                        'properties': {'events': _mapOrPlaceholderDef()},
+                        'additionalProperties': false
+                      },
+                    },
+                  },
+                  'oneOf': [
+                    {
+                      'required': ['events']
+                    },
+                    {
+                      'required': ['responses']
+                    }
+                  ],
+                },
+              },
+            ],
+          },
           r'$extends': {
             'description':
                 'Base mock file path (or list of paths) to layer before these APIs.',
@@ -281,6 +314,16 @@ class EnsembleTestSchemaBuilder {
               'minimum': 0,
               'description':
                   'Number of additional attempts after the first failure.',
+            },
+            'action': {
+              'type': 'object',
+              'additionalProperties': false,
+              'required': ['name'],
+              'properties': {
+                'name': {'type': 'string', 'minLength': 1},
+                'inputs': _mapOrPlaceholderDef(),
+                'expectError': {'type': 'string', 'minLength': 1},
+              },
             },
             'startScreen': {
               'type': 'string',

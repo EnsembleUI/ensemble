@@ -480,6 +480,7 @@ class EnsembleTestRunner {
     String? failedStepLabel,
     String? failureMessage,
   }) async {
+    if (ctx.testCase.action != null) return;
     final artifacts = ctx.runtime.takeScreenshotArtifacts();
     final sheetFrames = artifacts.frames;
     final stepObservers = artifacts.stepObservers;

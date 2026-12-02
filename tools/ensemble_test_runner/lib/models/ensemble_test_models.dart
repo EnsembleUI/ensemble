@@ -38,6 +38,25 @@ class EnsembleTestEnvironment {
   const EnsembleTestEnvironment({this.env = const {}});
 }
 
+/// The global resource selected by a screen-independent action test.
+class GlobalActionTest {
+  final String name;
+  final Map<String, dynamic> inputs;
+  final String? expectError;
+
+  const GlobalActionTest({
+    required this.name,
+    this.inputs = const {},
+    this.expectError,
+  });
+
+  Map<String, dynamic> toJson() => {
+        'name': name,
+        if (inputs.isNotEmpty) 'inputs': inputs,
+        if (expectError != null) 'expectError': expectError,
+      };
+}
+
 /// Parsed definition of a single declarative test case.
 class EnsembleTestCase {
   final String id;
@@ -50,6 +69,8 @@ class EnsembleTestCase {
   final String? priority;
   final bool parallel;
   final int retry;
+
+  final GlobalActionTest? action;
 
   /// Cold-start screen.
   final String? startScreen;
@@ -90,6 +111,7 @@ class EnsembleTestCase {
     this.priority,
     this.parallel = true,
     this.retry = 0,
+    this.action,
     this.startScreen,
     this.startScreenInputs = const {},
     this.session,
@@ -116,6 +138,7 @@ class EnsembleTestCase {
   String get resolvedScreenshotSheetId => screenshotSheetId ?? id;
 
   Map<String, dynamic> get metadataJson => {
+        if (action != null) 'action': action!.name,
         if (feature != null) 'feature': feature,
         if (profile != null) 'profile': profile,
         if (scenarioId != null) 'scenarioId': scenarioId,

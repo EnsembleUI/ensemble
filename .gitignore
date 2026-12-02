@@ -1,5 +1,6 @@
 \.*
 !**/.pubignore
+!/tools/ensemble_test_runner/example/ensemble/apps/helloApp/.manifest.json
 build
 pubspec.lock
 analysis_options.yaml

@@ -123,7 +123,9 @@ class StandaloneEnsembleApplicationHandle implements TestApplicationHandle {
     required Map<String, Object?> configDescription,
     required this.ownsNavigationFlow,
   }) : services = ApplicationTestServices(
-          navigation: _EnsembleNavigationService(context.navigationFlow),
+          navigation: context.testCase.action == null
+              ? _EnsembleNavigationService(context.navigationFlow)
+              : null,
           api: _EnsembleApiService(context),
           storage: const _EnsembleStorageService(),
           metadata: _EnsembleMetadataService(configDescription),

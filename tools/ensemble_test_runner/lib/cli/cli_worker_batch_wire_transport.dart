@@ -4,6 +4,7 @@ import 'dart:typed_data';
 
 import 'package:ensemble_test_runner/discovery/ensemble_test_execution_planner.dart';
 import 'package:ensemble_test_runner/models/ensemble_test_models.dart';
+import 'package:ensemble_test_runner/parser/global_action_test_parser.dart';
 import 'package:ensemble_test_runner/src/core/plan.dart';
 import 'package:ensemble_test_runner/src/core/plan_wire_transport.dart';
 
@@ -164,6 +165,7 @@ Map<String, Object?> _encodeTestCase(EnsembleTestCase test) => {
       'priority': test.priority,
       'parallel': test.parallel,
       'retry': test.retry,
+      if (test.action != null) 'action': test.action!.toJson(),
       'startScreen': test.startScreen,
       'startScreenInputs': test.startScreenInputs,
       'session': test.session,
@@ -204,6 +206,9 @@ EnsembleTestCase _decodeTestCase(Object? value) {
     priority: _nullableString(map['priority']),
     parallel: _bool(map['parallel'], 'testCase parallel'),
     retry: _int(map['retry'], 'testCase retry'),
+    action: map['action'] == null
+        ? null
+        : parseGlobalAction(map['action'], 'worker test case'),
     startScreen: _nullableString(map['startScreen']),
     startScreenInputs:
         _dynamicMap(map['startScreenInputs'], 'startScreenInputs'),
@@ -265,6 +270,7 @@ TestStep _decodeStep(Object? value) {
 }
 
 Map<String, Object?> _encodeMocks(TestMocks mocks) => {
+      if (mocks.actions.isNotEmpty) 'actions': mocks.actions,
       'apis': {
         for (final entry in mocks.apis.entries)
           entry.key: _encodeMockResponse(entry.value),
@@ -275,6 +281,11 @@ TestMocks _decodeMocks(Object? value) {
   final map = _map(value, 'mocks');
   final apis = _map(map['apis'], 'mock APIs');
   return TestMocks(
+    actions: {
+      if (map.containsKey('actions'))
+        for (final entry in _map(map['actions'], 'mock actions').entries)
+          entry.key: _dynamicMap(entry.value, 'mock action ${entry.key}'),
+    },
     apis: {
       for (final entry in apis.entries)
         entry.key: _decodeMockResponse(entry.value),

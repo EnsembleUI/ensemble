@@ -231,6 +231,7 @@ class ActionScopeUtil {
     required YamlMap definition,
     required List<String> parameters,
     Map<String, dynamic> callInputs = const {},
+    void Function(String, dynamic)? onInputBound,
     Map<String, EnsembleAction?> eventHandlers = const {},
   }) {
     final importedCode = definition[PageModel.importToken] != null
@@ -256,6 +257,7 @@ class ActionScopeUtil {
         final dynamic evaluated =
             childScope.dataContext.eval(callInputs[param]);
         childScope.dataContext.addDataContextById(param, evaluated);
+        onInputBound?.call(param, evaluated);
       }
     }
 
