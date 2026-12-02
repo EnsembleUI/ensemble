@@ -10,8 +10,10 @@
    the package directory with `flutter pub publish` and transfer ownership to
    the verified publisher on pub.dev. Verify installation in a fresh app.
 4. For later authorized automation, configure the pub.dev GitHub Actions
-   publisher and add this package to the repo's standalone release and
-   publishing workflow allowlists. The release tag is
-   `network_engine-vX.Y.Z` and must match the pubspec version.
+   publisher and add `network_engine` to the standalone publishing workflow.
+   After publishing is configured, select `network_engine` in the **Release
+   Standalone Package** workflow. It requires a warning-free publish dry run
+   against the tagged package before pushing the release commit and tag. The
+   release tag is `network_engine-vX.Y.Z` and must match the pubspec version.
 
 The current CI gate runs the dry run only.

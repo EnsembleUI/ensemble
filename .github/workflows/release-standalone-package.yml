@@ -1,5 +1,5 @@
 # Versions and tags a single standalone package (packages/* or tools/*).
-# Publishing is handled by publish-standalone-pubdev.yml on the resulting tag.
+# publish-standalone-pubdev.yml publishes tags on its own allowlist.
 #
 #   melos version --scope=<package> --manual-version <package>:<version> --yes
 #   -> repair and re-tag (.github/scripts/repair_and_retag.sh)
@@ -28,6 +28,7 @@ on:
           - ensemble_walletconnect
           - flutter_share_receiver
           - js_widget
+          - network_engine
       bump:
         description: Semver bump to apply to the current package version
         required: true
@@ -93,6 +94,7 @@ jobs:
             ensemble_walletconnect) path="packages/ensemble_walletconnect" ;;
             flutter_share_receiver) path="packages/flutter_share_receiver" ;;
             js_widget) path="packages/js_widget" ;;
+            network_engine) path="packages/network_engine" ;;
             *)
               echo "::error::Unknown package: $PACKAGE"
               exit 1
@@ -148,6 +150,24 @@ jobs:
       # output before pushing. See .github/scripts/fix_melos_version_rewrite.dart.
       - name: Repair melos dependency-constraint rewrite
         run: .github/scripts/repair_and_retag.sh
+
+      - name: Validate Network Engine release archive
+        if: steps.resolve.outputs.package == 'network_engine'
+        env:
+          PACKAGE_PATH: ${{ steps.resolve.outputs.path }}
+          RELEASE_TAG: ${{ steps.resolve.outputs.tag }}
+        run: |
+          set -euo pipefail
+
+          release_dir="$(mktemp -d)"
+          trap 'rm -rf "$release_dir"' EXIT
+          git archive "$RELEASE_TAG" "$PACKAGE_PATH" | tar -x -C "$release_dir"
+          cd "$release_dir/$PACKAGE_PATH"
+
+          # Validate exactly what will be tagged, without Melos bootstrap overrides.
+          publish_log="$RUNNER_TEMP/network-engine-release-publish.log"
+          flutter pub publish --dry-run 2>&1 | tee "$publish_log"
+          grep -Fx 'Package has 0 warnings.' "$publish_log"
 
       - name: Push branch and tag
         run: |
