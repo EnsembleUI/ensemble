@@ -128,3 +128,86 @@ Latency is for buffered reads. Throughput, CPU, RSS, and live allocation
 deltas describe streaming rounds. Each column shows the median of six
 round-level measurements. Block deltas count live native allocations at
 round boundaries and can be negative after reclamation.
+
+## Encrypted cache boundary
+
+Release measurements on the Apple M4 Pro macOS host used Flutter 3.47.2,
+real temporary filesystem stores, and a fixed in-process response. Each
+workload used 20 warm-up iterations and 100 measured requests. The benchmark
+uses an ephemeral key provider to isolate file I/O and encryption costs from
+key-vault initialization.
+
+| Payload | Cache mode | Fresh-hit p50 / p95 | Expired replacement p50 / p95 |
+| --- | --- | ---: | ---: |
+| 1 KiB | Typed memory | 16 / 18 µs | 20 / 23 µs |
+| 1 KiB | Unencrypted filesystem | 137 / 190 µs | 663 / 899 µs |
+| 1 KiB | Encrypted filesystem | 179 / 226 µs | 773 / 922 µs |
+| 1 KiB | Warm memory and encrypted filesystem | 15 / 17 µs | 604 / 783 µs |
+| 128 KiB | Typed memory | 15 / 17 µs | 45 / 127 µs |
+| 128 KiB | Unencrypted filesystem | 555 / 592 µs | 2.02 / 2.20 ms |
+| 128 KiB | Encrypted filesystem | 1.34 / 1.87 ms | 4.82 / 5.44 ms |
+| 128 KiB | Warm memory and encrypted filesystem | 15 / 15 µs | 3.50 / 3.99 ms |
+| 1 MiB | Typed memory | 16 / 16 µs | 117 / 356 µs |
+| 1 MiB | Unencrypted filesystem | 4.23 / 4.51 ms | 12.95 / 14.77 ms |
+| 1 MiB | Encrypted filesystem | 9.97 / 11.01 ms | 32.19 / 34.12 ms |
+| 1 MiB | Warm memory and encrypted filesystem | 17 / 20 µs | 24.21 / 30.53 ms |
+
+All fresh hits dispatched zero requests. Each expired replacement workload
+dispatched 100. The uncached 1 KiB fixture path measured 6 µs p50 and 7 µs p95.
+The warm two-tier lookup avoided disk and encryption at every payload size.
+
+The separate uncached release gate passed for both desktop adapters after the
+storage changes. Dart IO measured 4 µs paired median overhead and 98.6% of
+direct sustained throughput. URLSession measured −8 µs and 104.8%. Small
+signed differences are within the variation across benchmark rounds.
+
+## Binary records and metadata index
+
+Compared the encrypted JSON/Base64 implementation against the binary body
+and metadata implementation on Apple M4 Pro macOS with Flutter 3.47.2.
+The same release benchmark used temporary filesystem stores, 20 warm-ups,
+100 timed samples per workload, and an ephemeral key provider. All fresh
+cache hit workloads made zero upstream requests.
+
+| Encrypted disk hit | Before p50 / p95 / p99 (µs) | After p50 / p95 / p99 (µs) | File bytes before | File bytes after |
+| --- | ---: | ---: | ---: | ---: |
+| 1 KiB | 172 / 221 / 264 | 181 / 215 / 243 | 2,088 | 1,299 |
+| 10 KiB | 214 / 289 / 429 | 121 / 151 / 158 | 18,472 | 10,515 |
+| 100 KiB | 1,060 / 1,197 / 1,376 | 171 / 211 / 218 | 182,312 | 102,675 |
+| 500 KiB | 5,125 / 5,570 / 5,810 | 512 / 544 / 589 | 910,488 | 512,275 |
+| 1 MiB | 9,252 / 9,878 / 10,091 | 791 / 1,281 / 1,436 | 1,864,400 | 1,048,851 |
+
+| 100 fresh hits, 1 MiB | Before | After |
+| --- | ---: | ---: |
+| Encrypted disk hits/s | 108 | 1,160 |
+| Encrypted disk process CPU | 1,118 ms | 108 ms |
+| Encrypted disk live native block delta | 0 | 11 |
+| Encrypted disk RSS delta | +459 kB | −10,863 kB |
+| Warm two-tier p50 / p95 (µs) | 17 / 18 | 14 / 14 |
+| Warm two-tier hits/s | 58,275 | 65,147 |
+| Warm two-tier process CPU | 2.29 ms | 1.82 ms |
+| Warm two-tier live native block delta | 0 | −4 |
+
+Live native allocation and RSS deltas describe the measured process at
+workload boundaries, including reclamation. Cumulative Dart allocations
+remain unmeasured. The string-store control removed filesystem I/O and
+measured codec and bookkeeping together. Its 1 MiB hit p95 fell from
+3.43 ms to 2.12 ms. With a 16-entry quota, 120 unique 1 KiB inserts evicted
+104 entries, retained 20,736 physical bytes, and measured 1.06 ms p50
+and 1.35 ms p95. The baseline had no comparable persistent eviction policy.
+
+Typed memory lookup for 1 KiB was 17 µs p50 in both builds, with p95 moving
+from 18 µs to 19 µs. The uncached 1 KiB in-process workload measured
+5 µs p50 and 7 µs p95 in both builds.
+
+
+| Uncached native gate | Before paired p50 overhead | After paired p50 overhead | Before throughput vs. direct | After throughput vs. direct |
+| --- | ---: | ---: | ---: | ---: |
+| Dart IO | 4.0 µs | 5.0 µs | 97.91% | 101.60% |
+| URLSession | −13.5 µs | −2.5 µs | 109.27% | 98.03% |
+
+Both optimized builds cleared the unchanged gate in the paired follow-up.
+An initial optimized Dart IO run under concurrent host activity measured
+94.11% throughput while URLSession passed at 101.61%. The baseline Dart IO
+follow-up also missed the 98% threshold. The small-request latencies were
+stable, while the sustained-throughput ratio varied across runs.

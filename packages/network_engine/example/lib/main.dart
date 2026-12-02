@@ -33,6 +33,8 @@ class _LabState extends State<_Lab> {
   final _url = TextEditingController();
   final _results = <_Measurement>[];
   bool _running = false;
+  CacheStatistics? _cacheStats;
+  List<CacheEntryInfo> _cachedEntries = const [];
   String? _error;
   NetworkEngine? _engine;
   PlatformTransport _transport = PlatformTransport.automatic;
@@ -70,6 +72,8 @@ class _LabState extends State<_Lab> {
       _running = true;
       _results.clear();
       _error = null;
+      _cacheStats = null;
+      _cachedEntries = const [];
     });
 
     final events = <NetworkDiagnostic>[];
@@ -79,6 +83,7 @@ class _LabState extends State<_Lab> {
         collectTransportMetrics: _diagnostics || concurrency,
       ),
       diagnostics: _diagnostics || concurrency ? events.add : null,
+      measureCacheTimings: concurrency,
     );
     final defaultClient = http.Client();
     final dio = Dio(
@@ -166,6 +171,14 @@ class _LabState extends State<_Lab> {
           final response = await engine.get(uri.toString(), options: options);
           return _bytes(response.statusCode, response.bytes);
         }, events);
+        final stats = await engine.cacheStatistics();
+        final entries = await engine.inspectCache();
+        if (mounted) {
+          setState(() {
+            _cacheStats = stats;
+            _cachedEntries = entries;
+          });
+        }
       } else {
         Future<int> parallel(Future<int> Function() read) async {
           if (_parallel == 1) return read();
@@ -453,10 +466,6 @@ class _LabState extends State<_Lab> {
                   child: const Text('Compare clients'),
                 ),
                 OutlinedButton(
-                  onPressed: _running ? null : () => _run(concurrency: true),
-                  child: const Text('Test coalescing and cache'),
-                ),
-                OutlinedButton(
                   onPressed: _running ? null : () => _run(download: true),
                   child: const Text('Measure download'),
                 ),
@@ -475,6 +484,43 @@ class _LabState extends State<_Lab> {
                   style: TextStyle(color: Theme.of(context).colorScheme.error),
                 ),
               ),
+            ExpansionTile(
+              title: const Text('Cache inspection'),
+              initiallyExpanded: true,
+              children: [
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: OutlinedButton(
+                    onPressed: _running ? null : () => _run(concurrency: true),
+                    child: const Text('Run cache benchmark'),
+                  ),
+                ),
+                if (_cacheStats case final stats?)
+                  ListTile(
+                    title: Text(
+                      '${stats.memoryHits} L1 hits · ${stats.persistentHits} L2 hits · ${stats.misses} misses',
+                    ),
+                    subtitle: Text(
+                      [
+                        '${stats.requestsAvoided} origin requests avoided · ${stats.bytesAvoided} response bytes avoided',
+                        '${stats.memoryEntries} memory entries · ${stats.memoryBytes} bytes',
+                        '${stats.persistentEntries} persistent entries · ${stats.persistentBytes} bytes',
+                        if (stats.counters['lookup-count'] case final count?
+                            when count != 0)
+                          'Mean cache lookup ${(stats.counters['lookup-us']! / count).toStringAsFixed(1)} µs',
+                      ].join('\n'),
+                    ),
+                  ),
+                for (final entry in _cachedEntries)
+                  ListTile(
+                    dense: true,
+                    title: Text('Entry ${entry.key.substring(6, 18)}'),
+                    subtitle: Text(
+                      '${entry.bodyBytes} bytes · ${entry.persistent ? 'persistent' : 'memory'}',
+                    ),
+                  ),
+              ],
+            ),
             for (final row in _results)
               Card(
                 child: ListTile(

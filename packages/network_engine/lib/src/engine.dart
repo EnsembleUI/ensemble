@@ -9,6 +9,7 @@ import 'cache.dart';
 import 'lifecycle.dart';
 import 'managed_body.dart';
 import 'models.dart';
+import 'persistence.dart';
 import 'platform.dart' as platform;
 import 'realtime.dart';
 import 'scheduler.dart';
@@ -41,6 +42,12 @@ class NetworkEngine {
     NetworkTransport? transport,
     NetworkStore? cacheStore,
     NetworkStore? offlineStore,
+    NetworkPersistence? cachePersistence,
+    NetworkPersistence? offlinePersistence,
+    int? cacheMemoryBytes,
+    PersistentCacheLimits persistentCacheLimits = const PersistentCacheLimits(),
+    CacheIdentityPolicy? cacheIdentity,
+    bool measureCacheTimings = false,
     Iterable<RequestInterceptor> interceptors = const [],
     void Function(NetworkDiagnostic)? diagnostics,
     Stream<bool>? connectivity,
@@ -60,7 +67,18 @@ class NetworkEngine {
   }) : _injected = transport,
        // Keep the public names explicit for analyzers without private named formals.
        // ignore: prefer_initializing_formals
-       _cacheStore = cacheStore,
+       _cacheStore = _memoryOnlyStore(cacheStore),
+       _cachePersistence = cachePersistence,
+       // ignore: prefer_initializing_formals
+       _persistentCacheLimits = persistentCacheLimits,
+       // ignore: prefer_initializing_formals
+       _cacheIdentity = cacheIdentity,
+       // ignore: prefer_initializing_formals
+       _measureCacheTimings = measureCacheTimings,
+       _cacheMemoryBytes =
+           cacheMemoryBytes ?? (cachePersistence == null ? 8 * 1024 * 1024 : 0),
+       _offlineMemory = _memoryOnlyStore(offlineStore),
+       _offlinePersistence = offlinePersistence,
        // ignore: prefer_initializing_formals
        _diagnostics = diagnostics,
        _interceptors = List.unmodifiable(interceptors),
@@ -77,8 +95,16 @@ class NetworkEngine {
          maxQueued,
        ),
        _realtime = RequestScheduler(maxRealtime, maxRealtime, false, maxQueued),
-       _maxCacheEntryBytes = maxCacheEntryBytes,
-       _offline = offlineStore {
+       _maxCacheEntryBytes = maxCacheEntryBytes {
+    if (_cacheMemoryBytes < 0 ||
+        (cacheStore != null &&
+            (cachePersistence != null || cacheMemoryBytes != null)) ||
+        (offlineStore != null && offlinePersistence != null)) {
+      throw ArgumentError('Configure one storage policy per cache or queue.');
+    }
+    if (offlinePersistence != null && !offlinePersistence.allowSensitiveData) {
+      throw ArgumentError('Offline persistence must permit sensitive records.');
+    }
     if (maxBufferedBytes < 1 ||
         maxCacheEntryBytes < 1 ||
         offlineLimit < 1 ||
@@ -106,13 +132,40 @@ class NetworkEngine {
   final Duration adaptiveTimeoutFloor;
   final List<RequestInterceptor> _interceptors;
   final RequestScheduler _scheduler, _transfers, _realtime;
-  final NetworkStore? _cacheStore;
-  final int _maxCacheEntryBytes;
-  late final _cache = HttpCache(
-    _cacheStore ?? MemoryNetworkStore(),
-    _maxCacheEntryBytes,
+  final MemoryNetworkStore? _cacheStore, _offlineMemory;
+  final NetworkPersistence? _cachePersistence, _offlinePersistence;
+  final int _maxCacheEntryBytes, _cacheMemoryBytes;
+  final PersistentCacheLimits _persistentCacheLimits;
+  final CacheIdentityPolicy? _cacheIdentity;
+  final bool _measureCacheTimings;
+  HttpCache? _initializedCache;
+  HttpCache get _cache => _initializedCache ??= _createCache();
+
+  HttpCache _createCache() => HttpCache(
+    maxEntryBytes: _maxCacheEntryBytes,
+    memoryBytes: _cacheMemoryBytes,
+    sharedMemory: _cacheStore,
+    limits: _persistentCacheLimits,
+    identity: _cacheIdentity,
+    measureTimings: _measureCacheTimings,
+    persistence: _cachePersistence == null
+        ? null
+        : PersistentRecords(
+            _cachePersistence,
+            'cache',
+            () => _emit(const NetworkDiagnostic('cache-record-rejected')),
+            format: 2,
+          ),
+    onLegacyDiscarded: () =>
+        _emit(const NetworkDiagnostic('legacy-cache-discarded')),
   );
-  final NetworkStore? _offline;
+  late final NetworkStore? _offline = _offlinePersistence == null
+      ? _offlineMemory
+      : PersistentRecords(
+          _offlinePersistence,
+          'offline',
+          () => _emit(const NetworkDiagnostic('offline-record-rejected')),
+        );
   final NetworkTransport? _injected;
   final void Function(NetworkDiagnostic)? _diagnostics;
   final _active = <RequestLifetime>{};
@@ -120,13 +173,16 @@ class NetworkEngine {
   final _sockets = <SocketSession>{};
   final _sseSessions = <CancellationToken>{};
   late final _coalesced = <String, _SharedRequest>{};
-  final _refreshing = <String, Future<void>>{};
+  final _refreshing = <String, _CacheRefresh>{};
+  StreamController<CacheUpdate>? _cacheUpdates;
   final _debounced = <String, CancellationToken>{};
   late final _breakers = <String, _Breaker>{};
-  final _offlineActive = <String, CancellationToken>{};
+  final _offlineActive = <String, (String?, CancellationToken)>{};
+  int _offlineSessionEpoch = 0;
+  late final _closedSessions = <String>{};
   int _cacheEpoch = 0;
   Future<void> _cacheWrites = Future.value();
-  Future<void>? _cacheInvalidation;
+  List<_CacheInvalidation>? _cacheInvalidations;
   Future<void> _offlineOperations = Future.value();
   Future<List<OfflineResult>>? _flush;
   StreamSubscription<bool>? _connectivity;
@@ -326,10 +382,14 @@ class NetworkEngine {
     CancellationToken? extra,
   }) async {
     final lifetime = _begin(request.options, extra: extra);
+    // Interceptors can suspend and add a cache policy. Capture the barrier
+    // before awaiting them so pre-invalidation requests cannot refill a cache.
+    int? beforePreparation;
     try {
       if (_interceptors.isEmpty) {
         _validateUri(request.uri);
       } else {
+        beforePreparation = lifetime.cacheGeneration = _cacheEpoch;
         request = await _prepare(request, lifetime);
       }
       final cacheControl = request.headers['cache-control'];
@@ -337,8 +397,9 @@ class NetworkEngine {
           ? const <String, String?>{}
           : cacheDirectives(cacheControl);
       final localOnly =
-          cacheControl != null &&
-          requestDirectives.containsKey('only-if-cached');
+          (cacheControl != null &&
+              requestDirectives.containsKey('only-if-cached')) ||
+          request.options.cache?.strategy == CacheStrategy.cacheOnly;
       final invalidations = request.options.invalidateTags;
       if (!localOnly &&
           invalidations.isNotEmpty &&
@@ -357,7 +418,9 @@ class NetworkEngine {
         }
         return result;
       }
-      if (request.options.cache == null && !request.options.deduplicate) {
+      if (!request.options.deduplicate &&
+          (request.options.cache == null ||
+              request.options.cache?.strategy == CacheStrategy.networkOnly)) {
         if (localOnly) return NetworkResponse(504, const [], const {});
         return await _buffered(request, lifetime, null, null);
       }
@@ -369,18 +432,40 @@ class NetworkEngine {
             request,
             ambientCredentials: adapter.capabilities.ambientCredentials,
           );
-      final key = caching ? HttpCache.key(request) : null;
-      final cacheEpoch = _cacheEpoch;
+      final partition = request.options.cachePartition;
+      final key =
+          caching && (partition == null || !_closedSessions.contains(partition))
+          ? _cache.key(request)
+          : null;
+      final cacheEpoch = key == null ? null : beforePreparation ?? _cacheEpoch;
+      lifetime.cacheGeneration = cacheEpoch;
       CacheRecord? record;
+      CacheRecord? errorFallback;
       if (key != null) {
-        record = await _cacheRead(key, lifetime);
-        if (cacheEpoch != _cacheEpoch) record = null;
+        try {
+          final barrier = _matchingInvalidation(request, key);
+          if (barrier?.pending case final pending?) {
+            await lifetime.wait(pending);
+          }
+          if (_cacheCurrent(request, key, cacheEpoch!)) {
+            final lookup = _cache.lookup(key, request);
+            if (lookup is Future<CacheRecord?>) {
+              final stored = await lifetime.wait(lookup);
+              if (stored != null && _cacheCurrent(request, key, cacheEpoch)) {
+                _cache.promote(key, stored);
+                record = stored;
+              }
+            } else {
+              record = lookup;
+            }
+          }
+        } catch (_) {
+          lifetime.check();
+          _emit(const NetworkDiagnostic('cache-store-error'));
+        }
         if (record != null) {
           final policy = request.options.cache!;
-          final lifetimeOfEntry = record.freshness(
-            policy,
-            platform.parseHttpDate,
-          );
+          final freshness = record.freshness(policy, platform.parseHttpDate);
           final requested = int.tryParse(requestDirectives['max-age'] ?? '');
           final minimum =
               int.tryParse(requestDirectives['min-fresh'] ?? '') ?? 0;
@@ -391,16 +476,39 @@ class NetworkEngine {
               requestDirectives.containsKey('no-cache') ||
               requested == 0 ||
               (requested != null && age > Duration(seconds: requested));
-          if (!revalidate && age < lifetimeOfEntry) {
+          final fresh = !revalidate && age < freshness;
+          final networkFirst =
+              policy.strategy == CacheStrategy.networkFirst && !localOnly;
+          if (fresh && !networkFirst) {
+            _cache.avoided(record);
             _emit(const NetworkDiagnostic('cache-hit'));
             return record.response;
           }
+          final refresh =
+              policy.strategy == CacheStrategy.cacheFirst ||
+              policy.strategy == CacheStrategy.staleWhileRevalidate ||
+              policy.strategy == CacheStrategy.cacheOnly;
           if (!revalidate &&
-              age < lifetimeOfEntry + record.staleWindow(policy)) {
+              refresh &&
+              age < freshness + record.staleWindow(policy)) {
+            _cache.avoided(
+              record,
+              stale: true,
+              networkAvoided: localOnly || _refreshing.containsKey(key),
+            );
             _emit(const NetworkDiagnostic('cache-stale'));
-            if (!localOnly) _refresh(key, request, record);
+            if (!localOnly) _refresh(key, request, record, cacheEpoch!);
             return record.response;
           }
+          if (!revalidate &&
+              (networkFirst || policy.strategy == CacheStrategy.staleIfError) &&
+              (fresh ||
+                  age <
+                      freshness + record.staleWindow(policy, onError: true))) {
+            errorFallback = record;
+          }
+        } else {
+          _cache.stat('miss');
         }
         _emit(const NetworkDiagnostic('cache-miss'));
       }
@@ -410,14 +518,28 @@ class NetworkEngine {
           !safeRead(request) ||
           (adapter.capabilities.ambientCredentials &&
               options.cachePartition == null)) {
-        return await _buffered(request, lifetime, key, record);
+        if (errorFallback case final fallback?) {
+          return await _bufferedWithStaleFallback(
+            request,
+            lifetime,
+            key!,
+            fallback,
+            cacheEpoch!,
+          );
+        }
+        return await _buffered(request, lifetime, key, record, cacheEpoch);
       }
       final sharedKey = digest([
-        key == null ? null : cacheEpoch,
-        key ?? HttpCache.key(request),
+        key == null
+            ? null
+            : _cacheCurrent(request, key, cacheEpoch!)
+            ? _matchingInvalidation(request, key)?.generation
+            : cacheEpoch,
+        HttpCache.requestKey(request),
         options.priority.index,
         options.cache?.ttl?.inMicroseconds,
         options.cache?.staleFor.inMicroseconds,
+        options.cache?.strategy.index,
         options.retry?.maxAttempts,
         options.retry?.initialDelay.inMicroseconds,
         options.pins?.hosts.toString(),
@@ -426,9 +548,20 @@ class NetworkEngine {
         request.persistentConnection,
       ]);
       final shared = _coalesced.putIfAbsent(sharedKey, () {
-        final work = _begin(const RequestOptions(), unlimited: true);
+        final work = _begin(const RequestOptions(), unlimited: true)
+          ..cacheGeneration = cacheEpoch;
         final entry = _SharedRequest(work);
-        entry.response = _buffered(request, work, key, record).whenComplete(() {
+        final fallback = errorFallback;
+        final operation = fallback == null
+            ? _buffered(request, work, key, record, cacheEpoch)
+            : _bufferedWithStaleFallback(
+                request,
+                work,
+                key!,
+                fallback,
+                cacheEpoch!,
+              );
+        entry.response = operation.whenComplete(() {
           if (identical(_coalesced[sharedKey], entry)) {
             _coalesced.remove(sharedKey);
           }
@@ -455,53 +588,127 @@ class NetworkEngine {
     }
   }
 
-  Future<CacheRecord?> _cacheRead(String key, RequestLifetime lifetime) async {
+  Future<NetworkResponse> _bufferedWithStaleFallback(
+    NetworkRequest request,
+    RequestLifetime lifetime,
+    String key,
+    CacheRecord prior,
+    int generation,
+  ) async {
+    NetworkResponse? response;
     try {
-      if (_cacheInvalidation case final pending?) {
-        await lifetime.wait(pending);
+      response = await _buffered(request, lifetime, key, prior, generation);
+      if (!const {500, 502, 503, 504}.contains(response.statusCode)) {
+        return response;
       }
-      return await lifetime.wait(_cache.lookup(key));
-    } on NetworkFailure {
-      rethrow;
-    } catch (_) {
-      _emit(const NetworkDiagnostic('cache-store-error'));
-      return null;
+    } on NetworkFailure catch (error) {
+      if (error.kind != FailureKind.transport) rethrow;
+      lifetime.check();
+      if (!_cacheCurrent(request, key, generation)) rethrow;
     }
+    if (!_cacheCurrent(request, key, generation)) {
+      return response ??
+          (throw const NetworkFailure(
+            FailureKind.cancelled,
+            'The cache entry was invalidated.',
+          ));
+    }
+    _cache.stat('error-fallback');
+    if (prior.age(platform.parseHttpDate) >=
+        prior.freshness(request.options.cache!, platform.parseHttpDate)) {
+      _cache.stat('stale-served');
+    }
+    _emit(const NetworkDiagnostic('cache-stale-if-error'));
+    return prior.response;
   }
 
-  void _refresh(String key, NetworkRequest request, CacheRecord record) {
-    _refreshing.putIfAbsent(key, () async {
-      final original = request.options;
-      final background = NetworkRequest(
-        request.method,
-        request.uri,
-        headers: request.headers,
-        followRedirects: request.followRedirects,
-        maxRedirects: request.maxRedirects,
-        options: RequestOptions(
-          priority: RequestPriority.background,
-          timeout: original.timeout,
-          cache: original.cache,
-          cachePartition: original.cachePartition,
-          retry: original.retry,
-        ),
-      );
-      final lifetime = _begin(background.options);
+  void _refresh(
+    String key,
+    NetworkRequest request,
+    CacheRecord record,
+    int cacheEpoch,
+  ) {
+    if (_refreshing.containsKey(key)) return;
+    final original = request.options;
+    final background = request.withOptions(
+      RequestOptions(
+        priority: RequestPriority.background,
+        timeout: original.timeout,
+        cache: original.cache,
+        cachePartition: original.cachePartition,
+        authorizationScope: original.authorizationScope,
+        retry: original.retry,
+        cancellation: original.cancellation,
+      ),
+    );
+    final lifetime = _begin(background.options)..cacheGeneration = cacheEpoch;
+    final refresh = _CacheRefresh(key, request, lifetime);
+    _refreshing[key] = refresh;
+    refresh.work = () async {
       try {
-        await _buffered(background, lifetime, key, record);
+        final updated = await _buffered(
+          background,
+          lifetime,
+          key,
+          record,
+          cacheEpoch,
+          _cacheUpdates?.hasListener == true
+              ? (update) {
+                  if (!update.fromCache &&
+                      !_sameBody(record.response.bytes, update.bytes)) {
+                    _cacheUpdates!.add(CacheUpdate(key));
+                  }
+                }
+              : null,
+        );
+        if (updated.statusCode != 200) _cache.stat('refresh-failure');
       } catch (_) {
-        _emit(const NetworkDiagnostic('cache-refresh-error'));
+        if (!lifetime.isStopped) {
+          _cache.stat('refresh-failure');
+          _emit(const NetworkDiagnostic('cache-refresh-error'));
+        }
       } finally {
         _end(lifetime);
-        _refreshing.remove(key);
+        if (identical(_refreshing[key], refresh)) _refreshing.remove(key);
       }
-    });
+    }();
+  }
+
+  /// Sanitized notifications for successful background responses.
+  Stream<CacheUpdate> get cacheUpdates {
+    _checkOpen();
+    return (_cacheUpdates ??= StreamController<CacheUpdate>.broadcast()).stream;
+  }
+
+  Future<CacheStatistics> cacheStatistics() {
+    _checkOpen();
+    return _cache.statistics();
+  }
+
+  Future<List<CacheEntryInfo>> inspectCache() {
+    _checkOpen();
+    return _cache.inspect();
+  }
+
+  void resetCacheStatistics() {
+    _checkOpen();
+    _initializedCache?.resetStatistics();
+  }
+
+  Future<int> cleanupCache({int maxEntries = 128}) {
+    _checkOpen();
+    if (maxEntries < 1) throw ArgumentError.value(maxEntries, 'maxEntries');
+    return _cache.cleanup(maxEntries);
   }
 
   /// Invalidates cached responses for a URI, or all responses when omitted.
   Future<void> invalidateCache([Uri? uri]) {
     _checkOpen();
-    return _invalidate(() => _cache.invalidate(uri));
+    return _invalidate(
+      uri == null
+          ? const CacheSelection.all()
+          : CacheSelection.uri(_cache.canonicalUri(uri)),
+    );
   }
 
   /// Invalidates matching dependencies in the specified partition.
@@ -511,21 +718,143 @@ class NetworkEngine {
     _checkOpen();
     final selected = tags.toSet();
     if (selected.isEmpty) return Future.value();
-    return _invalidate(() => _cache.invalidateTags(selected, partition));
+    return _invalidate(CacheSelection.tags(selected, partition));
   }
 
-  Future<void> _invalidate(Future<void> Function() operation) {
-    _cacheEpoch++;
-    final pending = _mutateCache(operation);
-    _cacheInvalidation = pending;
-    return pending.whenComplete(() {
-      if (identical(_cacheInvalidation, pending)) _cacheInvalidation = null;
-    });
+  /// Removes all entries from a private partition, or the public partition
+  /// when [partition] is null. Old requests and refreshes cannot refill it.
+  Future<void> invalidateCachePartition(String? partition) {
+    _checkOpen();
+    return _invalidate(CacheSelection.partition(partition));
   }
 
-  Future<void> _mutateCache(Future<void> Function() operation) {
+  /// On sign-out, stop producing work for this partition, then clear cached
+  /// responses and remove or cancel queued offline operations for the session.
+  Future<void> clearSession(String partition) async {
+    _checkOpen();
+    if (partition.isEmpty) {
+      throw ArgumentError('A session partition is required.');
+    }
+    _closedSessions.add(partition);
+    await Future.wait([
+      invalidateCachePartition(partition),
+      if (_offline != null) _clearOfflinePartition(partition),
+    ]);
+  }
+
+  /// Removes a record by the opaque key returned by [inspectCache].
+  Future<void> invalidateCacheKey(String key) {
+    _checkOpen();
+    return _invalidate(CacheSelection.key(key));
+  }
+
+  /// Removes all entries owned by the indicated engine cache namespace.
+  Future<void> invalidateCacheNamespace(String namespace) {
+    _checkOpen();
+    return namespace == (_cachePersistence?.namespace ?? 'memory')
+        ? invalidateCache()
+        : Future.value();
+  }
+
+  /// Rewrites encrypted records with the provider's current cache key.
+  /// Keep retired keys until this operation completes successfully.
+  Future<int> reencryptCache() {
+    _checkOpen();
+    final operation = _cacheWrites.then((_) => _cache.reencrypt());
+    _cacheWrites = operation.then<void>(
+      (_) {},
+      onError: (Object _, StackTrace _) {},
+    );
+    return operation;
+  }
+
+  _CacheInvalidation? _matchingInvalidation(
+    NetworkRequest request,
+    String key,
+  ) {
+    final events = _cacheInvalidations;
+    if (events == null) return null;
+    _CacheInvalidation? latest;
+    for (var i = events.length - 1; i >= 0; i--) {
+      final event = events[i];
+      if (!_matchesCache(event.selection, request, key)) continue;
+      if (event.failed) return event;
+      latest ??= event;
+    }
+    return latest;
+  }
+
+  bool _matchesCache(
+    CacheSelection selection,
+    NetworkRequest request,
+    String key,
+  ) => selection.matches(
+    key,
+    selection.uri == null ? '' : _cache.canonicalUri(request.uri),
+    request.options.cachePartition,
+    request.options.cache?.tags ?? const [],
+  );
+
+  bool _cacheCurrent(NetworkRequest request, String key, int generation) {
+    final invalidation = _matchingInvalidation(request, key);
+    return invalidation == null ||
+        !invalidation.failed && invalidation.generation <= generation;
+  }
+
+  Future<void> _invalidate(CacheSelection selection) {
+    final events = _cacheInvalidations ??= [];
+    var oldest = _cacheEpoch;
+    for (final life in _active) {
+      if (life.cacheGeneration case final generation?
+          when generation < oldest) {
+        oldest = generation;
+      }
+    }
+    events.removeWhere(
+      (event) =>
+          !event.failed && event.pending == null && event.generation <= oldest,
+    );
+    final event = _CacheInvalidation(selection, ++_cacheEpoch);
+    events.add(event);
+    final pending = _mutateCache(() => _cache.invalidate(selection));
+    event.pending = pending;
+    for (final refresh in _refreshing.values.toList()) {
+      if (_matchesCache(selection, refresh.request, refresh.key) &&
+          (selection.filterPartition &&
+              _closedSessions.contains(
+                refresh.request.options.cachePartition,
+              ))) {
+        refresh.lifetime.stop(
+          FailureKind.cancelled,
+          'The cache session was cleared.',
+        );
+      }
+    }
+    return pending.then<void>(
+      (_) {
+        event.pending = null;
+        for (final previous in events) {
+          if (previous.generation < event.generation &&
+              previous.failed &&
+              selection.covers(previous.selection)) {
+            previous.failed = false;
+          }
+        }
+      },
+      onError: (Object error, StackTrace stack) {
+        event.pending = null;
+        event.failed = true;
+        Error.throwWithStackTrace(error, stack);
+      },
+    );
+  }
+
+  Future<T> _mutateCache<T>(Future<T> Function() operation) {
     final pending = _cacheWrites.then((_) => operation());
-    _cacheWrites = pending.onError((Object _, StackTrace _) {});
+    _cacheWrites = pending.then<void>(
+      (_) {},
+      onError: (Object _, StackTrace _) {},
+    );
     return pending;
   }
 
@@ -533,9 +862,10 @@ class NetworkEngine {
     NetworkRequest request,
     RequestLifetime life,
     String? key,
-    CacheRecord? prior,
-  ) async {
-    final epoch = _cacheEpoch;
+    CacheRecord? prior, [
+    int? cacheEpoch,
+    void Function(NetworkResponse)? onCacheWrite,
+  ]) async {
     if (prior != null) {
       request = request.withHeaders({
         ...request.headers,
@@ -551,21 +881,24 @@ class NetworkEngine {
       rethrow;
     }
     if (life.timing case final timing?) timing.bodyFinished = timing.elapsed;
+    if (prior != null &&
+        response.statusCode == 304 &&
+        !_cacheCurrent(request, key!, cacheEpoch!)) {
+      complete(bytes.length, false);
+      throw const NetworkFailure(
+        FailureKind.cancelled,
+        'The cache entry was invalidated.',
+      );
+    }
     final protocol =
         response.completionMetrics?.call().protocol ?? response.protocol;
-    final priorHeaders = prior == null
-        ? const <String, String>{}
-        : {...prior.response.headers};
-    if (prior != null && response.statusCode == 304) {
-      priorHeaders.remove('age');
-      priorHeaders.remove('date');
-    }
     final result = prior != null && response.statusCode == 304
-        ? NetworkResponse(
-            prior.response.statusCode,
-            prior.response.bytes,
-            {
-              ...priorHeaders,
+        ? cachedResponse(
+            prior.response,
+            headers: {
+              for (final entry in prior.response.headers.entries)
+                if (entry.key != 'age' && entry.key != 'date')
+                  entry.key: entry.value,
               for (final entry in response.headers.entries)
                 if (!const {
                   'content-length',
@@ -576,7 +909,6 @@ class NetworkEngine {
                   entry.key: entry.value,
             },
             protocol: protocol,
-            fromCache: true,
           )
         : ownedResponse(
             response.statusCode,
@@ -588,17 +920,24 @@ class NetworkEngine {
     complete(bytes.length, false);
     if (key != null &&
         (result.statusCode == 200 || !_transientStatus(result.statusCode))) {
+      if (result.fromCache) {
+        _cache.stat('revalidated');
+        _cache.stat('bytes-avoided', result.bytes.length);
+      }
       try {
-        await life.wait(
+        final written = await life.wait(
           _mutateCache(() async {
-            if (epoch == _cacheEpoch && !life.isStopped) {
-              await _cache.save(key, request, result);
+            if (_cacheCurrent(request, key, cacheEpoch!) && !life.isStopped) {
+              return _cache.save(key, request, result);
             }
+            return false;
           }),
         );
-      } on NetworkFailure {
-        rethrow;
+        if (written && _cacheCurrent(request, key, cacheEpoch!)) {
+          onCacheWrite?.call(result);
+        }
       } catch (_) {
+        life.check();
         _emit(const NetworkDiagnostic('cache-store-error'));
       }
     }
@@ -1388,6 +1727,9 @@ class NetworkEngine {
     for (final life in _active.toList()) {
       life.stop(FailureKind.closed, 'Network engine is closed.');
     }
+    for (final (_, token) in _offlineActive.values.toList()) {
+      token.cancel();
+    }
     for (final cancellation in _sseSessions.toList()) {
       cancellation.cancel();
     }
@@ -1396,22 +1738,44 @@ class NetworkEngine {
         if (_connectivity != null) _connectivity!.cancel(),
         ..._sockets.toList().map((session) => session.close()),
         ..._streams.toList().map((cancel) => cancel()),
-        ..._refreshing.values,
+        ..._refreshing.values.map((refresh) => refresh.work),
         _cacheWrites,
         _offlineOperations,
         ?_flush,
       ]);
     } finally {
-      await Future.wait(
-        {
-          _injected,
-          _primary,
-          _fallback,
-          ..._retired,
-        }.nonNulls.map((transport) => transport.close()),
-      );
+      try {
+        await _initializedCache?.close();
+        if (_cacheUpdates case final updates?) unawaited(updates.close());
+      } finally {
+        await Future.wait(
+          {
+            _injected,
+            _primary,
+            _fallback,
+            ..._retired,
+          }.nonNulls.map((transport) => transport.close()),
+        );
+      }
     }
   }
+}
+
+MemoryNetworkStore? _memoryOnlyStore(NetworkStore? store) {
+  if (store == null) return null;
+  if (store is MemoryNetworkStore) return store;
+  throw ArgumentError(
+    'Wrap persistent storage in an explicit NetworkPersistence policy.',
+  );
+}
+
+bool _sameBody(Uint8List first, Uint8List second) {
+  if (identical(first, second)) return true;
+  if (first.length != second.length) return false;
+  for (var index = 0; index < first.length; index++) {
+    if (first[index] != second[index]) return false;
+  }
+  return true;
 }
 
 Duration? _durationBetween(Duration? from, Duration? to) =>
@@ -1424,6 +1788,22 @@ class _Breaker {
   int failures = 0;
   DateTime? until;
   bool probing = false;
+}
+
+class _CacheInvalidation {
+  _CacheInvalidation(this.selection, this.generation);
+  final CacheSelection selection;
+  final int generation;
+  Future<void>? pending;
+  bool failed = false;
+}
+
+class _CacheRefresh {
+  _CacheRefresh(this.key, this.request, this.lifetime);
+  final String key;
+  final NetworkRequest request;
+  final RequestLifetime lifetime;
+  late final Future<void> work;
 }
 
 class _SharedRequest {

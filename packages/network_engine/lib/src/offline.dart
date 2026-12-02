@@ -41,6 +41,7 @@ extension OfflineNetworkEngine on NetworkEngine {
     if (request.body?.isStreaming == true ||
         (request.body?.length ?? 0) > offlineBodyLimit ||
         request.options.pins != null ||
+        request.options.timeout.inMilliseconds < 1 ||
         request.headers.keys.any(
           const {
             'authorization',
@@ -55,9 +56,19 @@ extension OfflineNetworkEngine on NetworkEngine {
       );
     }
     final store = _offlineStorage;
+    final epoch = _offlineSessionEpoch;
     return _offlineExclusive(() async {
       _checkOpen();
-      if ((await store.keys(_offlinePrefix)).length >= offlineLimit) {
+      if (epoch != _offlineSessionEpoch ||
+          _closedSessions.contains(request.options.cachePartition)) {
+        throw const NetworkFailure(
+          FailureKind.cancelled,
+          'An offline session was cleared.',
+        );
+      }
+
+      final existing = await store.keys(_offlinePrefix);
+      if (existing.length >= offlineLimit) {
         throw const NetworkFailure(
           FailureKind.capacity,
           'Offline queue is full.',
@@ -65,12 +76,15 @@ extension OfflineNetworkEngine on NetworkEngine {
       }
       final random = Random.secure();
       final created = DateTime.now().toUtc();
-      final id =
-          '${created.microsecondsSinceEpoch}-${List.generate(16, (_) => random.nextInt(256).toRadixString(16).padLeft(2, '0')).join()}';
+      String id;
+      do {
+        id = base64UrlEncode(List.generate(24, (_) => random.nextInt(256)));
+      } while (existing.contains('$_offlinePrefix$id'));
       final record = jsonEncode({
         'method': request.method,
         'uri': request.uri.toString(),
         'created': created.toIso8601String(),
+        'partition': request.options.cachePartition,
         'headers': request.headers,
         'body': request.body?.bytes == null
             ? null
@@ -95,32 +109,40 @@ extension OfflineNetworkEngine on NetworkEngine {
   }
 
   /// Lists queued records in replay order.
-  Future<List<OfflineOperation>> inspectOffline() async {
+  Future<List<OfflineOperation>> inspectOffline() {
     _checkOpen();
+    return _inspectOffline();
+  }
+
+  Future<List<OfflineOperation>> _inspectOffline({
+    bool requireKeys = false,
+  }) async {
     final store = _offlineStorage;
-    final keys = await store.keys(_offlinePrefix)
-      ..sort();
+    final keys = await store.keys(_offlinePrefix);
     final items = <OfflineOperation>[];
     for (final key in keys) {
-      final raw = await store.read(key);
-      if (raw == null) continue;
-      final record = jsonDecode(raw) as Map<String, dynamic>;
+      final record = await _offlineRecord(store, key, requireKey: requireKeys);
+      if (record == null) continue;
       items.add(
         OfflineOperation(
           key.substring(_offlinePrefix.length),
           record['method'] as String,
           Uri.parse(record['uri'] as String),
           DateTime.parse(record['created'] as String),
+          partition: record['partition'] as String?,
         ),
       );
     }
-    return items;
+    return items..sort((left, right) {
+      final time = left.createdAt.compareTo(right.createdAt);
+      return time == 0 ? left.id.compareTo(right.id) : time;
+    });
   }
 
   /// Removes a queued record and cancels an in-progress replay when possible.
   Future<void> cancelOffline(String id) {
     _checkOpen();
-    _offlineActive[id]?.cancel();
+    _offlineActive[id]?.$2.cancel();
     return _offlineExclusive(
       () => _offlineStorage.remove('$_offlinePrefix$id'),
     );
@@ -132,18 +154,132 @@ extension OfflineNetworkEngine on NetworkEngine {
     return _flush ??= _flushOffline().whenComplete(() => _flush = null);
   }
 
+  /// Re-encrypts the existing queue using the provider's current key.
+  Future<int> reencryptOffline() {
+    _checkOpen();
+    final store = _offlineStorage;
+    if (store is! PersistentRecords) {
+      throw const NetworkFailure(
+        FailureKind.policy,
+        'No persistent offline storage is configured.',
+      );
+    }
+    return _offlineExclusive(store.rewrite);
+  }
+
+  /// Counts legacy plaintext entries that the encrypted queue will never replay.
+  Future<int> countLegacyOffline() async {
+    _checkOpen();
+    final store = _offlineStorage;
+    return store is PersistentRecords
+        ? (await store.legacyKeys(_offlinePrefix)).length
+        : 0;
+  }
+
+  /// Discards old, unauthenticated offline operations. Re-enqueue operations
+  /// from an authoritative source when they are still needed.
+  Future<int> discardLegacyOffline() {
+    _checkOpen();
+    final store = _offlineStorage;
+    return _offlineExclusive(
+      () => store is PersistentRecords
+          ? store.discardLegacy(_offlinePrefix)
+          : Future.value(0),
+    );
+  }
+
+  Future<void> _clearOfflinePartition(String partition) {
+    _offlineSessionEpoch++;
+    for (final (scope, token) in _offlineActive.values) {
+      if (scope == partition) token.cancel();
+    }
+    final store = _offlineStorage;
+    return _offlineExclusive(() async {
+      // Legacy plaintext records lack reliable partition information.
+      if (store is PersistentRecords) await store.discardLegacy(_offlinePrefix);
+      for (final key in await store.keys(_offlinePrefix)) {
+        final record = await _offlineRecord(store, key, purgeUnreadable: true);
+        if (record != null && record['partition'] == partition) {
+          await store.remove(key);
+        }
+      }
+    });
+  }
+
+  Future<Map<String, dynamic>?> _offlineRecord(
+    NetworkStore store,
+    String key, {
+    bool purgeUnreadable = false,
+    bool requireKey = false,
+  }) async {
+    final String? raw;
+    try {
+      raw = await store.read(key);
+    } on NetworkFailure catch (error) {
+      if (error.kind != FailureKind.policy) rethrow;
+      _emit(const NetworkDiagnostic('offline-storage-key-unavailable'));
+      if (requireKey) rethrow;
+      if (purgeUnreadable) await store.remove(key);
+      return null;
+    }
+    if (raw == null) return null;
+    try {
+      final record = jsonDecode(raw) as Map<String, dynamic>;
+      final method = record['method'] as String;
+      _validateUri(Uri.parse(record['uri'] as String));
+      DateTime.parse(record['created'] as String);
+      Map<String, String>.from(record['headers'] as Map);
+      final body = record['body'] as String?;
+      final idempotencyKey = record['idempotencyKey'] as String?;
+      final priority = record['priority'] as int;
+      final timeout = record['timeout'] as int;
+      if (method.isEmpty ||
+          ((body != null || method != 'GET' && method != 'HEAD') &&
+              (idempotencyKey == null || idempotencyKey.isEmpty)) ||
+          (body != null && base64Decode(body).length > offlineBodyLimit) ||
+          priority < 0 ||
+          priority >= RequestPriority.values.length ||
+          timeout <= 0 ||
+          record['maxRedirects'] is! int ||
+          record['follow'] is! bool ||
+          record['persistent'] is! bool ||
+          (record['partition'] != null && record['partition'] is! String)) {
+        throw const FormatException();
+      }
+      return record;
+    } on FormatException {
+      // Invalid metadata is treated like an authentication failure.
+    } on TypeError {
+      // A mismatched schema is also corrupt.
+    } on NetworkFailure {
+      // Recorded URL violates the network policy.
+    }
+    if (store is PersistentRecords) {
+      await store.reject(key, expected: raw);
+    } else {
+      _emit(const NetworkDiagnostic('offline-record-rejected'));
+      if (await store.read(key) == raw) await store.remove(key);
+    }
+    return null;
+  }
+
   Future<List<OfflineResult>> _flushOffline() async {
     final store = _offlineStorage;
     final results = <OfflineResult>[];
-    for (final item in await inspectOffline()) {
-      if (_closed) break;
+    final epoch = _offlineSessionEpoch;
+    for (final item in await _inspectOffline(requireKeys: true)) {
+      if (_closed || epoch != _offlineSessionEpoch) break;
       final token = CancellationToken();
-      _offlineActive[item.id] = token;
+      _offlineActive[item.id] = (item.partition, token);
       final key = '$_offlinePrefix${item.id}';
       try {
-        final raw = await store.read(key);
-        if (raw == null || token.isCancelled || _closed) continue;
-        final record = jsonDecode(raw) as Map<String, dynamic>;
+        final record = await _offlineRecord(store, key, requireKey: true);
+        if (record == null ||
+            token.isCancelled ||
+            _closed ||
+            epoch != _offlineSessionEpoch) {
+          continue;
+        }
         final body = record['body'] as String?;
         final response = await _request(
           NetworkRequest(
@@ -159,6 +295,7 @@ extension OfflineNetworkEngine on NetworkEngine {
               priority: RequestPriority.values[record['priority'] as int],
               timeout: Duration(milliseconds: record['timeout'] as int),
               cancellation: token,
+              cachePartition: item.partition,
             ),
             followRedirects: record['follow'] as bool,
             maxRedirects: record['maxRedirects'] as int,

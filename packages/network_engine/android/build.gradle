@@ -5,7 +5,7 @@ apply plugin: 'com.android.library'
 
 android {
     namespace 'com.ensembleui.network_engine'
-    compileSdkVersion 35
+    compileSdkVersion 36
 
     defaultConfig {
         minSdkVersion 24

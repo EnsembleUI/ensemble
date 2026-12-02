@@ -8,6 +8,8 @@ import 'package:crypto/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:network_engine/network_engine.dart';
 
+import 'support/storage_keys.dart';
+
 void main() {
   test(
     'resumes a validated partial file against an actual HTTP server',
@@ -135,21 +137,54 @@ void main() {
   test('persistent queue survives reopening the filesystem store', () async {
     final directory = await Directory.systemTemp.createTemp('network-engine-');
     addTearDown(() => directory.delete(recursive: true));
-    final engine = NetworkEngine(
-      offlineStore: await openNetworkStore(directory.path),
-    );
+    final keys = TestStorageKeys();
+    Future<NetworkPersistence> configuration() async =>
+        NetworkPersistence.encrypted(
+          await openNetworkStore(directory.path),
+          namespace: 'offline-integration',
+          keys: keys,
+        );
+    final engine = NetworkEngine(offlinePersistence: await configuration());
     final item = await engine.enqueueOffline(
       NetworkRequest('GET', Uri.https('example.test')),
     );
     await engine.close();
-    final restored = NetworkEngine(
-      offlineStore: await openNetworkStore(directory.path),
-    );
+    final restored = NetworkEngine(offlinePersistence: await configuration());
     addTearDown(restored.close);
     expect((await restored.inspectOffline()).single.id, item);
     await restored.cancelOffline(item);
     expect(await restored.inspectOffline(), isEmpty);
   });
+
+  test(
+    'a non-UTF8 offline record is rejected without blocking the queue',
+    () async {
+      final directory = await Directory.systemTemp.createTemp(
+        'network-engine-',
+      );
+      addTearDown(() => directory.delete(recursive: true));
+      final store = await openNetworkStore(directory.path);
+      final events = <NetworkDiagnostic>[];
+      final engine = NetworkEngine(
+        offlinePersistence: NetworkPersistence.encrypted(
+          store,
+          namespace: 'offline-corruption',
+          keys: TestStorageKeys(),
+        ),
+        diagnostics: events.add,
+      );
+      addTearDown(engine.close);
+      await engine.enqueueOffline(
+        NetworkRequest('GET', Uri.https('example.test')),
+      );
+      final file = (await directory.list().toList()).whereType<File>().single;
+      await file.writeAsBytes([0xff, 0xfe]);
+
+      expect(await engine.inspectOffline(), isEmpty);
+      expect(await store.keys(''), isEmpty);
+      expect(events.single.event, 'offline-record-rejected');
+    },
+  );
 
   test('connects to a local WebSocket and closes cleanly', () async {
     final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);

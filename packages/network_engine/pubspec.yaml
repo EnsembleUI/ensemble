@@ -15,6 +15,9 @@ dependencies:
   cronet_http: ^1.10.2
   cupertino_http: ^3.2.0
   crypto: ^3.0.7
+  cryptography: ^2.9.0
+  cryptography_flutter: ^2.3.4
+  flutter_secure_storage: ^11.2.0
   http: ^1.6.0
   http_parser: ^4.1.2
   objective_c: ^9.6.4

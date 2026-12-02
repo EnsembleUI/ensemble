@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:js_interop';
+import 'dart:typed_data';
 
 import 'package:web/web.dart';
 
@@ -22,7 +23,7 @@ Future<JSAny?> _result(IDBRequest request) {
   return result.future;
 }
 
-class _IndexedStore implements NetworkStore {
+class _IndexedStore implements BinaryNetworkStore {
   _IndexedStore(this.database);
   final IDBDatabase database;
 
@@ -47,6 +48,18 @@ class _IndexedStore implements NetworkStore {
   @override
   Future<void> write(String key, String value) =>
       _mutate((store) => store.put(value.toJS, key.toJS));
+
+  @override
+  Future<Uint8List?> readBytes(String key) async {
+    final value = await _result(_reader.get(key.toJS));
+    if (value == null) return null;
+    if (!value.isA<JSUint8Array>()) throw const FormatException();
+    return (value as JSUint8Array).toDart;
+  }
+
+  @override
+  Future<void> writeBytes(String key, Uint8List bytes) =>
+      _mutate((store) => store.put(bytes.toJS, key.toJS));
 
   @override
   Future<void> remove(String key) => _mutate((store) => store.delete(key.toJS));

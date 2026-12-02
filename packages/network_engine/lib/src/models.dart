@@ -53,19 +53,31 @@ class CancellationToken {
   }
 }
 
+/// Controls when an opted-in request can use or update its cache entry.
+enum CacheStrategy {
+  networkOnly,
+  cacheFirst,
+  networkFirst,
+  cacheOnly,
+  staleWhileRevalidate,
+  staleIfError,
+}
+
 /// Explicit permission to retain an HTTP response.
 class CachePolicy {
   const CachePolicy({
     this.ttl,
     this.staleFor = Duration.zero,
     this.tags = const [],
+    this.strategy = CacheStrategy.cacheFirst,
   });
   const CachePolicy.staleWhileRevalidate({
     required this.ttl,
     required this.staleFor,
     this.tags = const [],
-  });
+  }) : strategy = CacheStrategy.staleWhileRevalidate;
   final Duration? ttl;
+  final CacheStrategy strategy;
   final Duration staleFor;
 
   /// Explicit, application-defined dependencies for cached responses.
@@ -114,6 +126,7 @@ class RequestOptions {
     this.timeout = const Duration(seconds: 30),
     this.cache,
     this.cachePartition,
+    this.authorizationScope,
     this.deduplicate = false,
     this.retry,
     this.cancellation,
@@ -124,6 +137,10 @@ class RequestOptions {
   final Duration timeout;
   final CachePolicy? cache;
   final String? cachePartition;
+
+  /// Stable authorization context supplied by a trusted interceptor or caller.
+  /// Change it whenever representation-affecting permissions change.
+  final String? authorizationScope;
   final bool deduplicate;
   final RetryPolicy? retry;
   final CancellationToken? cancellation;
@@ -146,6 +163,7 @@ class RequestOptions {
     timeout: timeout ?? this.timeout,
     cache: cache,
     cachePartition: cachePartition,
+    authorizationScope: authorizationScope,
     deduplicate: deduplicate,
     retry: retry,
     cancellation: cancellation ?? this.cancellation,
@@ -325,11 +343,11 @@ class NetworkResponse {
     Map<String, String> headers,
     this.protocol, {
     required bool immutableHeaders,
+    this.fromCache = false,
   }) : bytes = bytes.asUnmodifiableView(),
        headers = immutableHeaders
            ? headers
-           : (headers.isEmpty ? const {} : Map.unmodifiable(headers)),
-       fromCache = false;
+           : (headers.isEmpty ? const {} : Map.unmodifiable(headers));
 
   final int statusCode;
   final Uint8List bytes;
@@ -339,6 +357,22 @@ class NetworkResponse {
   String get text => utf8.decode(bytes);
   Object? json() => jsonDecode(text);
 }
+
+// Cached and original responses share immutable bytes and headers.
+NetworkResponse cachedResponse(
+  NetworkResponse response, {
+  Map<String, String>? headers,
+  String? protocol,
+}) => response.fromCache && headers == null
+    ? response
+    : NetworkResponse._owned(
+        response.statusCode,
+        response.bytes,
+        headers ?? response.headers,
+        protocol ?? response.protocol,
+        immutableHeaders: headers == null,
+        fromCache: true,
+      );
 
 // The caller relinquishes an engine-owned buffer. The public constructor still
 // copies caller-provided bytes.

@@ -187,3 +187,30 @@ connection metrics are collected when diagnostics are enabled. Read until
 `network_engine_benchmark_exit=0`. Emulator and ADB throughput
 figures belong to that setup. Use a dedicated physical device and a trusted
 local fixture to qualify a production Android performance budget.
+
+
+## Cache storage boundary
+
+Run the cache benchmark from `example/` with Flutter 3.47.2 on a desktop
+host. It uses a fixed in-process transport and real temporary filesystem
+stores, so network variability does not obscure storage costs.
+
+```sh
+flutter pub get
+flutter build macos --release -t lib/cache_benchmark.dart
+build/macos/Build/Products/Release/network_engine_lab.app/Contents/MacOS/network_engine_lab
+```
+
+The runner measures uncached requests, typed memory hits, explicitly
+unencrypted persistence, AES-256-GCM persistence, and the warm memory tier of
+an encrypted two-level cache. It exercises 1 KiB, 10 KiB, 100 KiB, 500 KiB, and 1 MiB responses
+with 20 warm-up requests and 100 samples per workload. It reports p50, p95,
+p99, upstream dispatch counts, request throughput, process CPU, native
+allocation and RSS deltas, and physical file bytes. The serialized-memory
+case runs the string-store path without filesystem I/O, which isolates the
+combined codec and bookkeeping cost from disk latency. The quota test inserts
+1 KiB responses with a 16-entry limit, verifying evictions and usage. An expired replacement includes the
+cache lookup, fake transport dispatch, and record write. An ephemeral
+benchmark key provider isolates encryption and file I/O from OS vault setup.
+Use the native adapter release regression gate to measure the uncached
+transport path separately.

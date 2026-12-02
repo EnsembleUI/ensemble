@@ -22,6 +22,7 @@ class RequestLifetime {
   void Function()? _removeToken, _removeExtra;
   Timer? _timer;
   NetworkFailure? failure;
+  int? cacheGeneration;
   void Function()? _interrupt;
 
   Future<void> get abort => _signal.future;

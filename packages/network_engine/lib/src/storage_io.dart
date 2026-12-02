@@ -1,12 +1,13 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'storage.dart';
 
 Future<NetworkStore> openStore(String location) async =>
     _FileStore(await Directory(location).create(recursive: true));
 
-class _FileStore implements NetworkStore {
+class _FileStore implements BinaryNetworkStore {
   _FileStore(this.directory);
   final Directory directory;
 
@@ -15,20 +16,29 @@ class _FileStore implements NetworkStore {
 
   @override
   Future<String?> read(String key) async {
-    final file = _file(key);
+    final bytes = await readBytes(key);
+    return bytes == null ? null : utf8.decode(bytes);
+  }
+
+  @override
+  Future<Uint8List?> readBytes(String key) async {
     try {
-      return await file.readAsString();
+      return await _file(key).readAsBytes();
     } on PathNotFoundException {
       return null;
     }
   }
 
   @override
-  Future<void> write(String key, String value) async {
+  Future<void> write(String key, String value) =>
+      writeBytes(key, utf8.encode(value));
+
+  @override
+  Future<void> writeBytes(String key, Uint8List bytes) async {
     final temp = await directory.createTemp('.write-');
     try {
       final staged = await File('${temp.path}/record')
-          .writeAsString(value, flush: true);
+          .writeAsBytes(bytes, flush: true);
       await staged.rename(_file(key).path);
     } finally {
       await temp.delete(recursive: true);
