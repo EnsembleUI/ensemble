@@ -1,3 +1,15 @@
+## 1.3.5
+
+ - **REFACTOR**(tv): keep the held-OK guard only where actions repeat. ([cd539c00](https://github.com/ensembleUI/ensemble/commit/cd539c002aa6c9b1d0089ee6090d4a3ea5c4767f))
+ - **FIX**(deps): cap custom_refresh_indicator below 4.1.0 for the Flutter 3.27 floor. ([65d77aa3](https://github.com/ensembleUI/ensemble/commit/65d77aa3b758f36120cc98bb38a8b0fc97e63e96))
+ - **FIX**(tv): keep TVTooltipEntry constructor backward compatible. ([75e50fd8](https://github.com/ensembleUI/ensemble/commit/75e50fd87d984746605176c54cd6c2c35c58fac9))
+ - **FIX**(carousel): keep the countdown indicator smooth after navigating back. ([592f79d9](https://github.com/ensembleUI/ensemble/commit/592f79d92b482a62381c31e642fabc363dfbd896))
+ - **FIX**(tv): activate once when OK/Enter is held on a remote. ([81f120df](https://github.com/ensembleUI/ensemble/commit/81f120df09396d5eea80884bcc09ee4ffcb6d988))
+ - **FIX**(tv): dismiss tooltip on Back without closing the host app. ([d45ad8f3](https://github.com/ensembleUI/ensemble/commit/d45ad8f3811e47dfc4da3c55de28dc89aeca562f))
+ - **FIX**(carousel): maintain focus on navigate back from the carousel. ([136c0e79](https://github.com/ensembleUI/ensemble/commit/136c0e79e2e1c3f8ddc07ac1d5415c9c655cf425))
+ - **FEAT**(tv): add tvOptions.allowSelectRepeat; held OK activates once by default. ([a6b2d434](https://github.com/ensembleUI/ensemble/commit/a6b2d434f446387dfcfd2c32e85d55b59686a0e3))
+ - **FEAT**: Add native Chart widget ([#2412](https://github.com/ensembleUI/ensemble/issues/2412)). ([1cef5e3b](https://github.com/ensembleUI/ensemble/commit/1cef5e3b482475daeaeffdc3cab7d976a0f734b8))
+
 ## 1.3.4
 
  - Bump "ensemble" to `1.3.4`.
