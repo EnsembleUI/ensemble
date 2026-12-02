@@ -49,3 +49,8 @@ app.*.map.json
 
 /ios/Podfile.lock
 /macos/Podfile.lock
+
+# Flutter regenerates desktop plugin registration from resolved dependencies.
+/macos/Flutter/GeneratedPluginRegistrant.swift
+/*/flutter/generated_plugin_registrant.*
+/*/flutter/generated_plugins.cmake
