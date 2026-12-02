@@ -58,10 +58,7 @@ jobs:
 
   performance:
     runs-on: macos-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        transport: [urlSession, dartIo]
+    timeout-minutes: 30
     defaults:
       run:
         working-directory: packages/network_engine
@@ -78,7 +75,6 @@ jobs:
         env:
           NETWORK_ENGINE_BENCHMARK_GATE: 'true'
           NETWORK_ENGINE_BENCHMARK_ROUNDS: '12'
-          NETWORK_ENGINE_BENCHMARK_TRANSPORT: ${{ matrix.transport }}
         run: |
           set -euo pipefail
           dart benchmark/lab_server.dart 28089 > "$RUNNER_TEMP/network-engine-fixture.log" 2>&1 &
@@ -89,13 +85,17 @@ jobs:
             sleep 1
           done
           curl --fail --silent http://127.0.0.1:28089/bytes/1024 > /dev/null
-          example/build/macos/Build/Products/Release/network_engine_lab.app/Contents/MacOS/network_engine_lab \
-            | tee "$RUNNER_TEMP/network-engine-performance.jsonl"
+          for transport in urlSession dartIo; do
+            echo "Running $transport release performance gate"
+            NETWORK_ENGINE_BENCHMARK_TRANSPORT="$transport" \
+              example/build/macos/Build/Products/Release/network_engine_lab.app/Contents/MacOS/network_engine_lab \
+              | tee "$RUNNER_TEMP/network-engine-performance-$transport.jsonl"
+          done
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: network-engine-performance-${{ matrix.transport }}
-          path: ${{ runner.temp }}/network-engine-performance.jsonl
+          name: network-engine-performance
+          path: ${{ runner.temp }}/network-engine-performance-*.jsonl
 
   lab:
     strategy:
