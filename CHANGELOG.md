@@ -15,6 +15,27 @@ Packages with breaking changes:
 
 Packages with other changes:
 
+ - [`ensemble_test_runner` - `v1.4.8`](#ensemble_test_runner---v148)
+
+---
+
+#### `ensemble_test_runner` - `v1.4.8`
+
+ - Bump "ensemble_test_runner" to `1.4.8`.
+
+
+## 2026-12-03
+
+### Changes
+
+---
+
+Packages with breaking changes:
+
+ - There are no breaking changes in this release.
+
+Packages with other changes:
+
  - [`ensemble` - `v1.3.6`](#ensemble---v136)
  - [`ensemble_network_info` - `v1.3.6`](#ensemble_network_info---v136)
  - [`ensemble_stripe` - `v1.3.6`](#ensemble_stripe---v136)
