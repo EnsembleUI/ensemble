@@ -45,4 +45,27 @@ void main() {
     expect(Device().screenWidth, 844);
     expect(Device().screenHeight, 390);
   });
+
+  testWidgets('Device reads the pixel ratio of a 1080p TV', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        navigatorKey: Utils.globalAppKey,
+        builder: (context, child) {
+          return MediaQuery(
+            data: MediaQuery.of(context).copyWith(
+              size: const Size(960, 540),
+              devicePixelRatio: 2.0,
+            ),
+            child: child!,
+          );
+        },
+        home: const SizedBox.shrink(),
+      ),
+    );
+
+    // Same lookup YAML uses for `device.pixelRatio`.
+    expect(Device().getProperty('pixelRatio'), 2.0);
+    expect(Device().getProperty('width') * Device().getProperty('pixelRatio'),
+        1920);
+  });
 }
