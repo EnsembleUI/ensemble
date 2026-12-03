@@ -13,12 +13,11 @@ function normalizeLocale(locale) {
   return locale == null ? '' : locale.trim().toLowerCase();
 }
 
-function normalizeLocaleAfterDelay(locale) {
-  return new Promise(function(resolve) {
-    setTimeout(function() {
-      resolve(normalizeLocale(locale));
-    }, 10);
+async function normalizeLocaleAfterDelay(locale) {
+  await new Promise(function(resolve) {
+    setTimeout(resolve, 10);
   });
+  return normalizeLocale(locale);
 }
 
 function storeDisplayName(name) {
