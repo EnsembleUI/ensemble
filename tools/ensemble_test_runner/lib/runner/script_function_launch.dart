@@ -91,13 +91,43 @@ Future<void> runScriptFunctionAttempt(
       );
     }
     dynamic result = function.callWithThis(List<dynamic>.from(input));
-    if (result is JSPromise) result = await result.toFuture();
-    if (result is Future) result = await result;
-    await EventDrivenSettler(
+    final Future<dynamic>? asyncResult = result is JSPromise
+        ? result.toFuture()
+        : result is Future
+            ? result
+            : null;
+    final settler = EventDrivenSettler(
       tester: tester,
       hasExternalWork: () => attempt.apiOverlay.pendingLiveCallCount > 0,
       waitForExternalWork: attempt.apiOverlay.waitForLiveCalls,
-    ).settle(timeout: const TestExecutionConfig().defaultWaitTimeout);
+    );
+    if (asyncResult != null) {
+      var completed = false;
+      dynamic asyncValue;
+      Object? asyncError;
+      StackTrace? asyncStack;
+      asyncResult.then<void>(
+        (value) {
+          asyncValue = value;
+          completed = true;
+        },
+        onError: (Object error, StackTrace stack) {
+          asyncError = error;
+          asyncStack = stack;
+          completed = true;
+        },
+      );
+      await settler.waitFor(
+        condition: () => completed,
+        timeout: const TestExecutionConfig().defaultWaitTimeout,
+      );
+      if (asyncError != null) {
+        Error.throwWithStackTrace(asyncError!, asyncStack!);
+      }
+      result = asyncValue;
+    }
+    await settler.settle(
+        timeout: const TestExecutionConfig().defaultWaitTimeout);
     attempt.scriptFunctionResult = result;
     attempt.scriptFunctionExecuted = true;
     final missingMock = attempt.apiOverlay.missingMock;

@@ -406,15 +406,7 @@ extension TestStepArgKindSchema on TestStepArgKind {
       case TestStepArgKind.functionResult:
         return _object(
           properties: {
-            'function': {
-              'oneOf': [
-                _string,
-                {
-                  'type': 'string',
-                  'pattern': r'^\$\{(inputs|scenario)\.[A-Za-z0-9_.-]+\}$'
-                },
-              ],
-            },
+            'function': _string,
             'args': {
               'oneOf': [
                 {'type': 'array'},

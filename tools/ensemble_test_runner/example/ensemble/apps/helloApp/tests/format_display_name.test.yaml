@@ -68,6 +68,12 @@ scenarios:
       args: [""]
       expected: ""
 
+  - id: normalizes_locale_after_delay
+    vars:
+      function: normalizeLocaleAfterDelay
+      args: [" FR-ca "]
+      expected: fr-ca
+
   - id: stores_display_name
     vars:
       function: storeDisplayName

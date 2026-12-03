@@ -432,6 +432,7 @@ scenarios:
       expected: en-us
   - id: both_names_null
     vars:
+      function: formatDisplayName
       args: [null, null]
       expected: ""
 

@@ -2576,15 +2576,7 @@
       "type": "object",
       "properties": {
         "function": {
-          "oneOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "string",
-              "pattern": "^\\$\\{(inputs|scenario)\\.[A-Za-z0-9_.-]+\\}$"
-            }
-          ]
+          "type": "string"
         },
         "args": {
           "oneOf": [

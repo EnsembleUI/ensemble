@@ -13,6 +13,14 @@ function normalizeLocale(locale) {
   return locale == null ? '' : locale.trim().toLowerCase();
 }
 
+function normalizeLocaleAfterDelay(locale) {
+  return new Promise(function(resolve) {
+    setTimeout(function() {
+      resolve(normalizeLocale(locale));
+    }, 10);
+  });
+}
+
 function storeDisplayName(name) {
   var value = name == null ? '' : name.trim();
   ensemble.storage.set('displayName', value);
