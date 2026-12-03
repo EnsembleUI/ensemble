@@ -69,6 +69,7 @@ const Map<TestStepExecutionKind, List<String>> _expectedKeysByKind = {
     'expectActionCalled',
     'expectActionNotCalled',
     'expectActionEvent',
+    'expectFunctionResult',
     'expectApiCalled',
     'expectApiNotCalled',
     'expectApiCallOrder',
