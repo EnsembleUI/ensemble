@@ -65,10 +65,14 @@ class EnsembleImage extends StatefulWidget
           _controller.cache = Utils.getBool(value, fallback: true),
       'source': (value) => _controller.source = value,
       'fit': (value) => _controller.fit = Utils.getBoxFit(value),
-      'resizedWidth': (width) => _controller.resizedWidth =
-          Utils.optionalInt(width, min: 0, max: 2000),
-      'resizedHeight': (height) => _controller.resizedHeight =
-          Utils.optionalInt(height, min: 0, max: 2000),
+      // No upper limit: a value above 2000 used to be dropped (falling back to
+      // the 800px default), which made 4K screens blurry. Images are never
+      // decoded larger than their original size, so a big value is safe.
+      // 0 is not a valid decode size, so it means "not set".
+      'resizedWidth': (width) =>
+          _controller.resizedWidth = Utils.optionalInt(width, min: 1),
+      'resizedHeight': (height) =>
+          _controller.resizedHeight = Utils.optionalInt(height, min: 1),
       'filterQuality': (value) =>
           _controller.filterQuality = FilterQuality.values.from(value),
       'placeholderColor': (value) =>
@@ -284,6 +288,8 @@ class ImageState extends EWidgetState<EnsembleImage> {
         return Image.asset(Utils.getLocalAssetFullPath(assetName),
             width: widget._controller.width?.toDouble(),
             height: widget._controller.height?.toDouble(),
+            cacheWidth: widget._controller.resizedWidth,
+            cacheHeight: widget._controller.resizedHeight,
             fit: fit,
             filterQuality:
                 widget._controller.filterQuality ?? FilterQuality.medium,
@@ -358,6 +364,8 @@ class ImageState extends EWidgetState<EnsembleImage> {
       return Image.asset(Utils.getLocalAssetFullPath(widget._controller.source),
           width: widget._controller.width?.toDouble(),
           height: widget._controller.height?.toDouble(),
+          cacheWidth: widget._controller.resizedWidth,
+          cacheHeight: widget._controller.resizedHeight,
           fit: fit,
           filterQuality:
               widget._controller.filterQuality ?? FilterQuality.medium,

@@ -71,6 +71,7 @@ class EnsembleTestCase {
   final int retry;
 
   final GlobalActionTest? action;
+  final String? script;
 
   /// Cold-start screen.
   final String? startScreen;
@@ -112,6 +113,7 @@ class EnsembleTestCase {
     this.parallel = true,
     this.retry = 0,
     this.action,
+    this.script,
     this.startScreen,
     this.startScreenInputs = const {},
     this.session,
@@ -139,6 +141,7 @@ class EnsembleTestCase {
 
   Map<String, dynamic> get metadataJson => {
         if (action != null) 'action': action!.name,
+        if (script != null) 'script': script,
         if (feature != null) 'feature': feature,
         if (profile != null) 'profile': profile,
         if (scenarioId != null) 'scenarioId': scenarioId,

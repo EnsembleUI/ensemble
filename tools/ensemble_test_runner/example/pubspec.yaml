@@ -10,7 +10,7 @@ environment:
 dependencies:
   ensemble:
     hosted: https://pub.dev
-    version: ">=1.3.5 <2.0.0"
+    version: ">=1.3.6 <2.0.0"
   flutter:
     sdk: flutter
 
@@ -27,5 +27,6 @@ flutter:
     - ensemble/
     - ensemble/apps/helloApp/.manifest.json
     - ensemble/apps/helloApp/actions/
+    - ensemble/apps/helloApp/scripts/
     - ensemble/apps/helloApp/screens/Goodbye.yaml
     - ensemble/apps/helloApp/screens/Hello Home.yaml

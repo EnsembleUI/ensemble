@@ -466,10 +466,12 @@ Future<EnsembleSingleTestResult> _runHostAttempt({
           SchedulerBinding.instance.addTimingsCallback(timingsCallback!);
           stopTimingsCallback();
         }
-        if (test.action == null) {
+        if (test.action == null && test.script == null) {
           await applyHostScreenshotViewport(tester, context, mode: mode);
         }
-        if (test.action == null && !EnsembleTestHarness.appFontsLoaded) {
+        if (test.action == null &&
+            test.script == null &&
+            !EnsembleTestHarness.appFontsLoaded) {
           await context.runtime.runAsyncWithConsoleCapture(
             tester,
             EnsembleTestHarness.ensureAppFontsLoaded,
@@ -483,7 +485,7 @@ Future<EnsembleSingleTestResult> _runHostAttempt({
             checkpoint,
           );
         }
-        if (test.action != null) {
+        if (test.action != null || test.script != null) {
           await const SetupStepExecutor().executeAttemptSetup(test);
           return;
         }
@@ -733,6 +735,7 @@ Future<EnsembleSingleTestResult> _runHostAttempt({
         try {
           context.runtime.currentStepIndex = null;
           if (test.action == null &&
+              test.script == null &&
               bodyError != null &&
               handle != null &&
               (failedStepIndex < 0 ||
@@ -771,7 +774,7 @@ Future<EnsembleSingleTestResult> _runHostAttempt({
             failureMessage: bodyError?.toString(),
           );
         } catch (_) {}
-        if (test.action == null) {
+        if (test.action == null && test.script == null) {
           await EnsembleTestHarness.runtimeAdapterFor(mode)
               .resetViewport(tester);
         }

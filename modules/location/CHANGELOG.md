@@ -1,3 +1,7 @@
+## 1.3.6
+
+ - Bump "ensemble_location" to `1.3.6`.
+
 ## 1.3.5
 
  - Bump "ensemble_location" to `1.3.5`.

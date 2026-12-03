@@ -4,7 +4,7 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:ensemble/framework/widget/colored_box_placeholder.dart';
 import 'package:ensemble/widget/avatar.dart';
 import 'package:ensemble/widget/image.dart';
-import 'package:flutter/painting.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 
@@ -143,5 +143,36 @@ void main() {
     await tester.pumpWidget(TestUtils.wrapTestWidgetWithScope(image));
 
     expect(find.byType(ColoredBoxPlaceholder), findsOneWidget);
+  });
+
+  group('resizedWidth / resizedHeight on bundled images', () {
+    const assetSource = 'assets/images/img_placeholder.png';
+
+    Image outerImage(WidgetTester tester) =>
+        tester.widgetList<Image>(find.byType(Image)).first;
+
+    testWidgets('not set: decoded at full size', (tester) async {
+      final image = EnsembleImage()..setProperty('source', assetSource);
+      await tester.pumpWidget(TestUtils.wrapTestWidgetWithScope(image));
+      expect(outerImage(tester).image, isA<AssetImage>());
+    });
+
+    testWidgets('set: decoded at that size, never upscaled', (tester) async {
+      final image = EnsembleImage()
+        ..setProperty('source', assetSource)
+        ..setProperty('resizedWidth', 1920);
+      await tester.pumpWidget(TestUtils.wrapTestWidgetWithScope(image));
+      final provider = outerImage(tester).image as ResizeImage;
+      expect(provider.width, 1920);
+      expect(provider.height, isNull);
+      expect(provider.allowUpscaling, isFalse);
+    });
+
+    test('values above 2000 are kept, 0 means not set', () {
+      final image = EnsembleImage()..setProperty('resizedWidth', 3840);
+      expect(image.controller.resizedWidth, 3840);
+      image.setProperty('resizedWidth', 0);
+      expect(image.controller.resizedWidth, isNull);
+    });
   });
 }

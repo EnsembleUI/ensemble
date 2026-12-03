@@ -35,7 +35,7 @@ final class AttemptExecutionContext {
     }
     final runtime = EnsembleTestContext.fromTestCase(
       test,
-      config: test.action == null
+      config: test.action == null && test.script == null
           ? config
           : config.copyWith(
               screenshots: const ScreenshotConfig(),

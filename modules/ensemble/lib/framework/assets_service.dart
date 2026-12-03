@@ -56,6 +56,9 @@ class LocalAssetsService {
 
     List<String> foundAssets = [];
     if (assetEnvVariables.isNotEmpty) {
+      // Read the bundle's asset list once, so checking a bundled file does not
+      // read the whole file into memory.
+      final Set<String>? bundleAssetKeys = await _loadBundleAssetKeys();
       for (var entry in assetEnvVariables.entries) {
         // App configuration may include numeric and boolean settings alongside
         // asset URLs. Only string values can name an asset; passing another
@@ -67,7 +70,7 @@ class LocalAssetsService {
         // directory itself as an image and later try to decode that directory.
         if (assetName.isEmpty) continue;
         final String? assetPath =
-            await _firstExistingAsset(definations, assetName);
+            await _firstExistingAsset(definations, assetName, bundleAssetKeys);
 
         if (assetPath != null) {
           foundAssets.add(assetName); // Store only existing assets
@@ -120,11 +123,11 @@ class LocalAssetsService {
   /// Local definitions keep using the app directory. Other providers check
   /// `ensemble/assets` first, then the app directory when `local.path` is set,
   /// so a bundled file still resolves if definitions are remote.
-  static Future<String?> _firstExistingAsset(
-      YamlMap definations, String assetName) async {
+  static Future<String?> _firstExistingAsset(YamlMap definations,
+      String assetName, Set<String>? bundleAssetKeys) async {
     for (final String assetPath
         in _bundledAssetCandidates(definations, assetName)) {
-      if (await _assetExists(assetPath)) {
+      if (await _assetExists(assetPath, bundleAssetKeys)) {
         return assetPath;
       }
     }
@@ -153,12 +156,33 @@ class LocalAssetsService {
   }
 
   /// Returns whether a candidate asset path can be loaded from Flutter's bundle.
-  static Future<bool> _assetExists(String path) async {
+  ///
+  /// A path in the bundle's asset list exists, so its bytes are not read.
+  /// Any other path is still loaded as a fallback; a missing file just fails.
+  static Future<bool> _assetExists(
+      String path, Set<String>? bundleAssetKeys) async {
+    if (bundleAssetKeys != null && bundleAssetKeys.contains(path)) {
+      return true;
+    }
     try {
       await rootBundle.load(path);
       return true;
     } catch (e) {
       return false; // Asset does not exist
+    }
+  }
+
+  /// Lists every asset key in the app bundle, or null when the list cannot be
+  /// read (for example a test bundle without `AssetManifest.bin`). With null,
+  /// [_assetExists] loads each candidate instead.
+  static Future<Set<String>?> _loadBundleAssetKeys() async {
+    try {
+      final AssetManifest manifest =
+          await AssetManifest.loadFromAssetBundle(rootBundle);
+      final List<String> keys = manifest.listAssets();
+      return keys.isEmpty ? null : keys.toSet();
+    } catch (_) {
+      return null;
     }
   }
 
