@@ -2572,6 +2572,44 @@
         }
       ]
     },
+    "args_expectFunctionResult": {
+      "type": "object",
+      "properties": {
+        "function": {
+          "type": "string"
+        },
+        "args": {
+          "oneOf": [
+            {
+              "type": "array"
+            },
+            {
+              "type": "string",
+              "pattern": "^\\$\\{(inputs|scenario)\\.[A-Za-z0-9_.-]+\\}$"
+            }
+          ]
+        },
+        "equals": true
+      },
+      "required": [
+        "function",
+        "args",
+        "equals"
+      ],
+      "additionalProperties": false,
+      "title": "expectFunctionResult",
+      "description": "Assert a global script function returned a value",
+      "examples": [
+        {
+          "function": "formatDisplayName",
+          "args": [
+            "Ada",
+            "Lovelace"
+          ],
+          "equals": "Ada Lovelace"
+        }
+      ]
+    },
     "args_expectApiCalled": {
       "type": "object",
       "properties": {
@@ -5220,6 +5258,45 @@
           },
           "required": [
             "expectActionEvent"
+          ]
+        },
+        {
+          "type": "object",
+          "title": "expectFunctionResult",
+          "description": "Assert a global script function returned a value",
+          "examples": [
+            {
+              "expectFunctionResult": {
+                "function": "formatDisplayName",
+                "args": [
+                  "Ada",
+                  "Lovelace"
+                ],
+                "equals": "Ada Lovelace"
+              }
+            }
+          ],
+          "additionalProperties": false,
+          "minProperties": 1,
+          "maxProperties": 1,
+          "properties": {
+            "expectFunctionResult": {
+              "$ref": "#/$defs/args_expectFunctionResult",
+              "description": "Assert a global script function returned a value",
+              "examples": [
+                {
+                  "function": "formatDisplayName",
+                  "args": [
+                    "Ada",
+                    "Lovelace"
+                  ],
+                  "equals": "Ada Lovelace"
+                }
+              ]
+            }
+          },
+          "required": [
+            "expectFunctionResult"
           ]
         },
         {

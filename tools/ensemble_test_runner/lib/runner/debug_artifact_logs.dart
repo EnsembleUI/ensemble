@@ -217,6 +217,18 @@ Future<String> writeAppConsoleLog(EnsembleTestContext context) {
     for (final line in context.runtime.consoleLogs) {
       buffer.writeln(line);
     }
+    final actionRuntime = context.globalActionRuntime;
+    if (actionRuntime != null) {
+      if (buffer.isNotEmpty) buffer.writeln();
+      buffer.writeln('--- reusable action calls ---');
+      for (final call in actionRuntime.calls) {
+        buffer.writeln(const JsonEncoder().convert(call));
+      }
+      buffer.writeln('--- target action events ---');
+      for (final event in actionRuntime.events) {
+        buffer.writeln(const JsonEncoder().convert(event));
+      }
+    }
     if (context.runtime.flutterErrors.isNotEmpty) {
       if (buffer.isNotEmpty) {
         buffer.writeln();

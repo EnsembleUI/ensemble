@@ -1,4 +1,9 @@
 {
+  "scripts": [
+    {
+      "name": "profileUtils"
+    }
+  ],
   "actions": [
     {
       "name": "loadProfile"
