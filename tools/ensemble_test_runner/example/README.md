@@ -54,7 +54,8 @@ dart run ensemble_test_runner:ensemble_test
 dart run ensemble_test_runner:ensemble_test --mode=widget
 ```
 
-The tests start on `Hello Home`, verify its greeting, navigate to the
-second screen, and verify that screen as well. The app and test definitions
+The suite covers screen navigation, a single reusable global action, global
+action orchestration across multiple scenarios, and the `formatDisplayName`
+global script function across input scenarios. The app and test definitions
 are under `example/ensemble/` so they can be inspected without any generated
 code.

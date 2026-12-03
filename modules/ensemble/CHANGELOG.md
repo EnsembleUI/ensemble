@@ -1,3 +1,7 @@
+## 1.3.6
+
+ - **FEAT**: introduce global action support in ensemble test runner ([#2422](https://github.com/ensembleUI/ensemble/issues/2422)). ([ee6062c7](https://github.com/ensembleUI/ensemble/commit/ee6062c7f1dfe0cc2ee62013dfbe84858b18dfa8))
+
 ## 1.3.5
 
  - **REFACTOR**(tv): keep the held-OK guard only where actions repeat. ([cd539c00](https://github.com/ensembleUI/ensemble/commit/cd539c002aa6c9b1d0089ee6090d4a3ea5c4767f))

@@ -69,6 +69,7 @@ const coveredSteps = <String>{
   'expectActionCalled',
   'expectActionNotCalled',
   'expectActionEvent',
+  'expectFunctionResult',
   'expectApiCalled',
   'expectApiNotCalled',
   'expectApiCallOrder',

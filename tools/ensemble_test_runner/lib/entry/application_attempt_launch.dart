@@ -5,6 +5,7 @@ import 'package:ensemble_test_runner/runner/app_session_snapshot.dart';
 import 'package:ensemble_test_runner/runner/ensemble_test_context.dart';
 import 'package:ensemble_test_runner/runner/ensemble_test_harness.dart';
 import 'package:ensemble_test_runner/runner/global_action_launch.dart';
+import 'package:ensemble_test_runner/runner/script_function_launch.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 Future<TestApplicationHandle> launchApplicationAttempt({
@@ -14,9 +15,9 @@ Future<TestApplicationHandle> launchApplicationAttempt({
   required TestLaunchContext launchContext,
   required void Function(Future<void> Function()) registerCleanup,
 }) {
-  if (context.testCase.action != null &&
+  if ((context.testCase.action != null || context.testCase.script != null) &&
       driver is! StandaloneEnsembleTestDriver) {
-    return _launchHostGlobalAction(
+    return _launchHostScreenIndependentTest(
       tester: tester,
       context: context,
       registerCleanup: registerCleanup,
@@ -31,7 +32,7 @@ Future<TestApplicationHandle> launchApplicationAttempt({
 
 /// Provides an isolated copy of host configuration for one action attempt.
 /// Registered cleanup also covers exceptions during bootstrap or invocation.
-Future<TestApplicationHandle> _launchHostGlobalAction({
+Future<TestApplicationHandle> _launchHostScreenIndependentTest({
   required WidgetTester tester,
   required EnsembleTestContext context,
   required void Function(Future<void> Function()) registerCleanup,
@@ -39,12 +40,12 @@ Future<TestApplicationHandle> _launchHostGlobalAction({
   final hostConfig = Ensemble().getConfig();
   if (hostConfig == null) {
     throw StateError(
-      'Global action test "${context.testCase.id}" requires Ensemble initialization '
+      'Screen-independent test "${context.testCase.id}" requires Ensemble initialization '
       'in ApplicationTestDriver.prepareTest.',
     );
   }
   final previous = Ensemble().getConfig() ?? hostConfig;
-  final actionConfig = EnsembleConfig(
+  final testConfig = EnsembleConfig(
     definitionProvider: hostConfig.definitionProvider,
     account: hostConfig.account,
     services: hostConfig.services,
@@ -54,7 +55,7 @@ Future<TestApplicationHandle> _launchHostGlobalAction({
     apiProviders: {...?hostConfig.apiProviders},
   );
   registerCleanup(() async => Ensemble().setEnsembleConfig(previous));
-  Ensemble().setEnsembleConfig(actionConfig);
+  Ensemble().setEnsembleConfig(testConfig);
   await context.runtime.runAsyncWithConsoleCapture(tester, () async {
     EnsembleTestHarness.requirePhysicalDeviceStorageAcknowledgment();
     await Ensemble().initManagers();
@@ -63,14 +64,22 @@ Future<TestApplicationHandle> _launchHostGlobalAction({
       await context.runtime
           .runAsyncWithConsoleCapture(tester, snapshot.restore);
     });
-    if (actionConfig.appBundle == null) await actionConfig.updateAppBundle();
-    EnsembleTestHarness.installTestApiOverlay(actionConfig, context.apiOverlay);
-    await applyTestBootstrap(actionConfig, context.setup);
+    if (testConfig.appBundle == null) await testConfig.updateAppBundle();
+    EnsembleTestHarness.installTestApiOverlay(testConfig, context.apiOverlay);
+    await applyTestBootstrap(testConfig, context.setup);
   });
-  await runGlobalActionAttempt(tester, context, actionConfig);
+  if (context.testCase.action != null) {
+    await runGlobalActionAttempt(tester, context, testConfig);
+  } else {
+    await runScriptFunctionAttempt(tester, context, testConfig);
+  }
   return StandaloneEnsembleApplicationHandle(
     context: context,
-    configDescription: {'action': context.testCase.action!.name},
+    configDescription: {
+      if (context.testCase.action != null)
+        'action': context.testCase.action!.name,
+      if (context.testCase.script != null) 'script': context.testCase.script,
+    },
     ownsNavigationFlow: false,
   );
 }

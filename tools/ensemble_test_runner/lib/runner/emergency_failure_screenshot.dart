@@ -57,7 +57,8 @@ Future<List<String>> writeEmergencyFailureScreenshot({
   required EnsembleTestConfig config,
   required Object error,
 }) async {
-  if (test.action != null || !config.screenshots.enabled) return const [];
+  if (test.action != null || test.script != null || !config.screenshots.enabled)
+    return const [];
   try {
     final path = await writeScreenshotFrames(
       testId: test.resolvedScreenshotSheetId,

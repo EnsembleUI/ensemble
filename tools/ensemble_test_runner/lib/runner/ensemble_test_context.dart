@@ -21,6 +21,8 @@ class EnsembleTestContext {
   final Map<String, dynamic> envOverrides = {};
 
   GlobalActionRuntime? globalActionRuntime;
+  dynamic scriptFunctionResult;
+  bool scriptFunctionExecuted = false;
 
   final TestRuntimeState runtime = TestRuntimeState();
 
@@ -43,7 +45,7 @@ class EnsembleTestContext {
     final overlay = apiOverlay ??
         TestApiProviderOverlay(
           mocks: Map<String, MockAPIResponse>.from(testCase.mocks.apis),
-          requireMock: testCase.action != null,
+          requireMock: testCase.action != null || testCase.script != null,
         );
 
     final storage = testCase.initialState['storage'];

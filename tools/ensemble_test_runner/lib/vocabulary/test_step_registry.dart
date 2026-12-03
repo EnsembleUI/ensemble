@@ -804,6 +804,19 @@ abstract final class TestStepRegistry {
       example: const {'name': 'onSuccess'},
       handlerKey: 'assertion.actionEvent',
     ),
+    'expectFunctionResult': TestStepRegistryEntry(
+      category: TestStepCategory.script,
+      executionKind: TestStepExecutionKind.assertion,
+      tier: TestStepTier.core,
+      argKind: TestStepArgKind.functionResult,
+      description: 'Assert a global script function returned a value',
+      example: const {
+        'function': 'formatDisplayName',
+        'args': const ['Ada', 'Lovelace'],
+        'equals': 'Ada Lovelace',
+      },
+      handlerKey: 'assertion.functionResult',
+    ),
     'expectApiCalled': TestStepRegistryEntry(
       category: TestStepCategory.apiAssertion,
       executionKind: TestStepExecutionKind.assertion,

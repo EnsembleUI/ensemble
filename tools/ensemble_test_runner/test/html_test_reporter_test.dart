@@ -282,6 +282,12 @@ ORDER BY id DESC LIMIT 1
           'statusCode': 503,
           'durationMs': 240,
         },
+        {
+          'name': 'targetInvocationApi',
+          'timestamp': '2026-07-22T12:00:00.010',
+          'statusCode': 200,
+          'phase': 'completed',
+        },
       ],
     }));
     File(p.join(logsDir.path, 'login_flow_storage.json')).writeAsStringSync(
@@ -368,6 +374,7 @@ ORDER BY id DESC LIMIT 1
     expect(html, isNot(contains('results.json.gz')));
     expect(html, isNot(contains("fetch('results.json.gz")));
     expect(html, contains('report_data AS reportData'));
+    expect(html, contains('concat(test.apiCallsOutsideSteps || [])'));
     expect(html, contains('switchModalTab(\'screenshots\')'));
     expect(html, isNot(contains('switchModalTab(\'observer\')')));
     expect(html, contains('modal-observer-side'));
@@ -431,6 +438,11 @@ ORDER BY id DESC LIMIT 1
     expect(failed.containsKey('screenshots'), isFalse);
     expect((failed['storage'] as Map).containsKey('steps'), isFalse);
     expect((failed['storage'] as Map)['keys']['token'], 'abc');
+    expect(
+      (failed['apiCallsOutsideSteps'] as List)
+          .single['name'],
+      'targetInvocationApi',
+    );
 
     final steps = failed['steps'] as List;
     expect(steps, hasLength(2));

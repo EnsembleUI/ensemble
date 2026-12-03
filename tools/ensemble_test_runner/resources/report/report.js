@@ -977,7 +977,17 @@
     el.id = cardId;
     el.dataset.features = Array.from(new Set(runs.map(run => run.feature || '').filter(Boolean))).join('|');
     el.dataset.profiles = Array.from(new Set(runs.map(run => run.profile || '').filter(Boolean))).join('|');
+    const metadata = first.metadata || {};
     let badges = '';
+    if (metadata.action) {
+      badges += '<span class="card-kind-badge action">Global action · ' + escapeHtml(metadata.action) + '</span>';
+    } else if (metadata.script) {
+      badges += '<span class="card-kind-badge script">Script · ' + escapeHtml(metadata.script) + '</span>';
+    }
+    const scenarioCount = new Set(runs.map(run => run.scenarioId).filter(Boolean)).size;
+    if (scenarioCount > 0) {
+      badges += '<span class="card-scenario-count">' + scenarioCount + (scenarioCount === 1 ? ' scenario' : ' scenarios') + '</span>';
+    }
     const seenBadges = new Set();
     runs.forEach(run => {
       if (run.deviceBadge) {
@@ -1016,6 +1026,26 @@
       .filter(Boolean)
       .map(p => p.charAt(0).toUpperCase() + p.slice(1))
       .join(' ');
+  }
+
+  function functionNameForRun(run) {
+    const functionStep = (run.steps || []).find(step =>
+      String(step.stepText || '').startsWith('expectFunctionResult(')
+    );
+    const match = functionStep && String(functionStep.stepText).match(/^expectFunctionResult\(([^)]*)\)/);
+    return match && match[1] ? match[1] : null;
+  }
+
+  function testKindMarkup(test) {
+    const metadata = test.metadata || {};
+    if (metadata.action) {
+      return '<span class="test-kind-pill action"><span>Global action</span><code>' + escapeHtml(metadata.action) + '</code></span>';
+    }
+    if (metadata.script) {
+      const functionName = functionNameForRun(test) || metadata.script;
+      return '<span class="test-kind-pill script"><span>Script function</span><code>' + escapeHtml(functionName) + '</code><small>' + escapeHtml(metadata.script) + '</small></span>';
+    }
+    return '';
   }
 
   function deviceRunKey(run) {
@@ -1066,11 +1096,33 @@
       const scenarioEntries = group.entries.filter(entry => entry.run.scenarioId);
       if (scenarioEntries.length > 1) {
         const display = deviceGroups.length === 1 ? 'flex' : 'none';
-        html += '<div class="run-selector-row scenario-selector-bar" data-device="' + deviceIndex + '" style="display: ' + display + ';"><span class="selector-label">Scenarios</span><div class="device-tabs">';
+        const functionGroups = new Map();
         scenarioEntries.forEach(entry => {
-          html += '<button class="scenario-tab-btn device-tab-btn" data-run="' + entry.runIndex + '">' + escapeHtml(scenarioRunLabel(entry.run) || 'Scenario') + '</button>';
+          const functionName = functionNameForRun(entry.run);
+          const key = functionName || '';
+          if (!functionGroups.has(key)) functionGroups.set(key, []);
+          functionGroups.get(key).push(entry);
         });
-        html += '</div></div>';
+        const groupedByFunction = functionGroups.size > 1;
+        html += '<div class="run-selector-row scenario-selector-bar' + (groupedByFunction ? ' grouped-by-function' : '') + '" data-device="' + deviceIndex + '" style="display: ' + display + ';"><span class="selector-label">Scenarios</span>';
+        if (groupedByFunction) {
+          html += '<div class="scenario-function-groups">';
+          functionGroups.forEach((entries, functionName) => {
+            html += '<div class="scenario-function-group"><div class="scenario-function-name">' + escapeHtml(functionName || 'Other scenarios') + '</div><div class="device-tabs">';
+            entries.forEach(entry => {
+              html += '<button class="scenario-tab-btn device-tab-btn" data-run="' + entry.runIndex + '">' + escapeHtml(scenarioRunLabel(entry.run) || 'Scenario') + '</button>';
+            });
+            html += '</div></div>';
+          });
+          html += '</div>';
+        } else {
+          html += '<div class="device-tabs">';
+          scenarioEntries.forEach(entry => {
+            html += '<button class="scenario-tab-btn device-tab-btn" data-run="' + entry.runIndex + '">' + escapeHtml(scenarioRunLabel(entry.run) || 'Scenario') + '</button>';
+          });
+          html += '</div>';
+        }
+        html += '</div>';
       }
     });
     if (deviceGroups.length > 1 || hasScenarioSelectors) {
@@ -1140,6 +1192,7 @@
     let html = '<div class="device-run-block" id="run-' + cardId + '-' + i + '" style="display: none;">';
     html += '<div class="test-card-header"><div class="title-section"><h2>';
     html += '<span class="icon">' + (passed ? '✓' : '✗') + '</span> ' + escapeHtml(base) + '</h2>';
+    html += testKindMarkup(test);
     if (badge || device.id || device.platform) {
       const platform = String(device.platform || badge || '').toLowerCase();
       const id = String(device.id || badge || '').toUpperCase();
@@ -1403,7 +1456,10 @@
 
   function renderTerminals(test) {
     const consoleLines = flattenStepField(test, 'appLogs');
-    const events = flattenStepField(test, 'apiCalls');
+    // Global action and script-function invocations run before authored test
+    // steps. Their API requests are intentionally unscoped, so include them in
+    // the same report panel as requests attributed to individual steps.
+    const events = flattenStepField(test, 'apiCalls').concat(test.apiCallsOutsideSteps || []);
     const storage = test.storage || {};
     const keys = storage.keys || {};
     const secureKeys = storage.secureStorageKeys || {};

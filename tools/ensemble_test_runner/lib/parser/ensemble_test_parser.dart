@@ -142,7 +142,16 @@ class EnsembleTestParser {
             scenarioId == null ? id : '$id[$scenarioId]',
             template: scenarioId == null && map.containsKey('scenarios'))
         : null;
-    if (action != null) {
+    final scriptNode = map['script'];
+    if (scriptNode != null && scriptNode is! String) {
+      throw EnsembleTestFailure('Test "$id" script must be a string');
+    }
+    final script = scriptNode as String?;
+    if (action != null && script != null) {
+      throw EnsembleTestFailure(
+          'Test "$id" cannot specify both action and script');
+    }
+    if (action != null || script != null) {
       for (final incompatible in [
         'startScreen',
         'startScreenInputs',
@@ -151,7 +160,7 @@ class EnsembleTestParser {
       ]) {
         if (map.containsKey(incompatible))
           throw EnsembleTestFailure(
-              'Action test "$id" cannot specify $incompatible');
+              'Screen-independent test "$id" cannot specify $incompatible');
       }
     }
     final startScreen = map['startScreen']?.toString();
@@ -201,6 +210,7 @@ class EnsembleTestParser {
       sourcePath: sourcePath,
       type: map['type']?.toString(),
       action: action,
+      script: script,
       feature: map['feature']?.toString(),
       tags: ParserValueDecoder.toStringList(map['tags']),
       description: map['description']?.toString(),
