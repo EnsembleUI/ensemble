@@ -1,0 +1,8 @@
+id: read_cached_profile
+action:
+  name: readCachedProfile
+
+steps:
+  - expectActionEvent:
+      name: onSuccess
+      data: {displayName: demo, locale: fixture-only}

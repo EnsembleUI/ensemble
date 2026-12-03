@@ -35,6 +35,7 @@ enum TestStepArgKind {
   actionCalled,
   actionNotCalled,
   actionEvent,
+  functionResult,
   apiWait,
   storageKey,
   group,
@@ -401,6 +402,31 @@ extension TestStepArgKindSchema on TestStepArgKind {
             if (this == TestStepArgKind.actionEvent) 'data': _any,
           },
           required: ['name'],
+        );
+      case TestStepArgKind.functionResult:
+        return _object(
+          properties: {
+            'function': {
+              'oneOf': [
+                _string,
+                {
+                  'type': 'string',
+                  'pattern': r'^\$\{(inputs|scenario)\.[A-Za-z0-9_.-]+\}$'
+                },
+              ],
+            },
+            'args': {
+              'oneOf': [
+                {'type': 'array'},
+                {
+                  'type': 'string',
+                  'pattern': r'^\$\{(inputs|scenario)\.[A-Za-z0-9_.-]+\}$'
+                },
+              ],
+            },
+            'equals': _any,
+          },
+          required: ['function', 'args', 'equals'],
         );
       case TestStepArgKind.apiName:
         return _object(

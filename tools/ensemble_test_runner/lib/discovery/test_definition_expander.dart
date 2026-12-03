@@ -294,6 +294,7 @@ class TestDefinitionExpander {
       parallel: test.parallel,
       retry: test.retry,
       action: test.action,
+      script: test.script,
       startScreen: startScreen,
       startScreenInputs: startScreenInputs ?? test.startScreenInputs,
       session: session,

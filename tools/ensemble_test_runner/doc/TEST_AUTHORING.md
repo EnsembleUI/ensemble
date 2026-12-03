@@ -403,6 +403,49 @@ dart run ensemble_test_runner:ensemble_test \
 
 Then replace `TODO_widget_test_id` with an ID from `--inspect-app`.
 
+## Global script functions
+
+Use a root `script` name to load a global script. Each scenario can select a
+function, pass typed arguments, and provide its expected result. This lets one
+test file cover multiple functions from the same script, using the existing
+scenario format. Each expanded scenario gets a fresh script context.
+
+```yaml
+id: format_display_name_tests
+script: profileUtils
+
+scenarios:
+  - id: valid_full_name
+    vars:
+      function: formatDisplayName
+      args: [Ada, Lovelace]
+      expected: Ada Lovelace
+  - id: null_first_name
+    vars:
+      function: formatDisplayName
+      args: [null, Lovelace]
+      expected: Lovelace
+  - id: normalize_locale
+    vars:
+      function: normalizeLocale
+      args: [" EN-us "]
+      expected: en-us
+  - id: both_names_null
+    vars:
+      args: [null, null]
+      expected: ""
+
+steps:
+  - expectFunctionResult:
+      function: ${scenario.function}
+      args: ${scenario.args}
+      equals: ${scenario.expected}
+```
+
+The script is loaded from the app's global script resources. The named
+function must be declared by that script. The assertion reports the expanded
+scenario ID, function name, actual return value, and expected value on failure.
+
 ## Global action scenarios
 
 Use a root `action: {name: loadProfile}` to execute a user-defined global

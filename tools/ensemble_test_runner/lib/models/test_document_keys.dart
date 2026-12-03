@@ -14,6 +14,7 @@ abstract final class TestDocumentKeys {
     'parallel',
     'retry',
     'action',
+    'script',
     'startScreen',
     'startScreenInputs',
     'session',

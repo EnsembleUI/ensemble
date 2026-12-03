@@ -166,6 +166,7 @@ Map<String, Object?> _encodeTestCase(EnsembleTestCase test) => {
       'parallel': test.parallel,
       'retry': test.retry,
       if (test.action != null) 'action': test.action!.toJson(),
+      'script': test.script,
       'startScreen': test.startScreen,
       'startScreenInputs': test.startScreenInputs,
       'session': test.session,
@@ -209,6 +210,7 @@ EnsembleTestCase _decodeTestCase(Object? value) {
     action: map['action'] == null
         ? null
         : parseGlobalAction(map['action'], 'worker test case'),
+    script: _nullableString(map['script']),
     startScreen: _nullableString(map['startScreen']),
     startScreenInputs:
         _dynamicMap(map['startScreenInputs'], 'startScreenInputs'),

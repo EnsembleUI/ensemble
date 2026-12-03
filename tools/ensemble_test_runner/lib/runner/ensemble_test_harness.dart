@@ -23,6 +23,7 @@ import 'package:ensemble_test_runner/runner/app_session_snapshot.dart';
 import 'package:ensemble_test_runner/runner/ensemble_test_context.dart';
 import 'package:ensemble_test_runner/runner/event_driven_settler.dart';
 import 'package:ensemble_test_runner/runner/global_action_launch.dart';
+import 'package:ensemble_test_runner/runner/script_function_launch.dart';
 import 'package:ensemble_test_runner/runner/test_font_loader.dart';
 import 'package:ensemble_test_runner/runner/live_async_call.dart';
 import 'package:ensemble_test_runner/runner/test_app_metadata.dart';
@@ -437,6 +438,10 @@ class EnsembleTestHarness {
 
       if (testCase.action != null) {
         await runGlobalActionAttempt(tester, ctx, config);
+        return config;
+      }
+      if (testCase.script != null) {
+        await runScriptFunctionAttempt(tester, ctx, config);
         return config;
       }
       final startScreen = testCase.startScreen;
