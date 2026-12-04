@@ -92,10 +92,6 @@ class ExecuteActionAction extends EnsembleAction {
     }
 
     final scopeDefinition = replacementBody == null ? definition : YamlMap();
-    final Map<String, YamlMap>? actionApiMap =
-        ActionScopeUtil.parseApiMap(scopeDefinition);
-    final Map<String, YamlMap?>? apiSnapshot =
-        ActionScopeUtil.snapshotPageApisForAction(scopeManager, actionApiMap);
     PreparedActionScope? preparedScope;
 
     try {
@@ -136,8 +132,6 @@ class ExecuteActionAction extends EnsembleAction {
       // leave its handlers in the child scope.
       preparedScope?.eventHandlerRegistration?.restore();
       rethrow;
-    } finally {
-      ActionScopeUtil.restorePageApisAfterAction(scopeManager, apiSnapshot);
     }
   }
 }

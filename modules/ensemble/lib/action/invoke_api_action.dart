@@ -65,7 +65,7 @@ class InvokeAPIAction extends EnsembleAction {
         onResponse: onResponse,
         onError: onError);
     return InvokeAPIController().execute(
-        cloneAction, context, scopeManager, scopeManager.pageData.apiMap);
+        cloneAction, context, scopeManager, scopeManager.resolveApiMap());
   }
 }
 
@@ -90,7 +90,7 @@ class InvokeAPIController {
       }
 
       return execute(
-          action, context, scopeManager, scopeManager.pageData.apiMap);
+          action, context, scopeManager, scopeManager.resolveApiMap());
     }
     throw Exception('Unable to execute API from context');
   }
@@ -147,12 +147,12 @@ class InvokeAPIController {
         Response response;
         void responseListener(Response response) {
           if (response.isOkay) {
-            _onAPIComplete(context, action, apiDefinition, response, apiMap,
-                apiScopeManager);
+            _onAPIComplete(
+                context, action, apiDefinition, response, apiScopeManager);
           } else {
             errorResponse = response;
-            _onAPIError(context, action, apiDefinition, errorResponse, apiMap,
-                apiScopeManager);
+            _onAPIError(
+                context, action, apiDefinition, errorResponse, apiScopeManager);
           }
         }
 
@@ -188,8 +188,8 @@ class InvokeAPIController {
         // errorResponse = response;
       } catch (error) {
         errorResponse = error;
-        _onAPIError(context, action, apiDefinition, errorResponse, apiMap,
-            apiScopeManager);
+        _onAPIError(
+            context, action, apiDefinition, errorResponse, apiScopeManager);
         debugPrint(error.toString());
         // Convert error to Response if it's not already one
         if (errorResponse is Response) {
@@ -211,13 +211,8 @@ class InvokeAPIController {
   }
 
   /// e.g upon return of API result
-  void _onAPIComplete(
-      BuildContext context,
-      InvokeAPIAction action,
-      YamlMap apiDefinition,
-      Response response,
-      Map<String, YamlMap>? apiMap,
-      ScopeManager scopeManager) {
+  void _onAPIComplete(BuildContext context, InvokeAPIAction action,
+      YamlMap apiDefinition, Response response, ScopeManager scopeManager) {
     // The page may have been disposed while this API was in flight. Running
     // onResponse against a deactivated context throws and blocks the main
     // isolate, so drop the result instead.
@@ -234,7 +229,7 @@ class InvokeAPIController {
       if (!isIdle) {
         response.apiState = APIState.success;
       }
-      _processOnResponse(context, onResponse, response, apiMap, scopeManager,
+      _processOnResponse(context, onResponse, response, scopeManager,
           apiChangeHandler: dispatchAPIChanges,
           action: action,
           modifiableAPIResponse: true);
@@ -250,19 +245,14 @@ class InvokeAPIController {
 
     // if our Action has onResponse, invoke that next
     if (action.onResponse != null) {
-      _processOnResponse(
-          context, action.onResponse!, response, apiMap, scopeManager);
+      _processOnResponse(context, action.onResponse!, response, scopeManager);
     }
   }
 
   /// Executing the onResponse action. Note that this can be
   /// the API's onResponse or a caller's onResponse (e.g. onPageLoad's onResponse)
-  void _processOnResponse(
-      BuildContext context,
-      EnsembleAction onResponseAction,
-      Response response,
-      Map<String, YamlMap>? apiMap,
-      ScopeManager apiScopeManager,
+  void _processOnResponse(BuildContext context, EnsembleAction onResponseAction,
+      Response response, ScopeManager apiScopeManager,
       {Function? apiChangeHandler,
       InvokeAPIAction? action,
       bool? modifiableAPIResponse}) {
@@ -290,7 +280,7 @@ class InvokeAPIController {
 
     // we are not waiting for nested Actions to complete
     ScreenController()
-        .nowExecuteAction(context, onResponseAction, apiMap, scopeManager);
+        .nowExecuteAction(context, onResponseAction, scopeManager);
 
     if (modifiableAPIResponse == true) {
       // should be on Action's callback instead
@@ -305,7 +295,6 @@ class InvokeAPIController {
       InvokeAPIAction action,
       YamlMap apiDefinition,
       dynamic errorResponse,
-      Map<String, YamlMap>? apiMap,
       ScopeManager apiScopeManager) {
     // Skip onError callbacks once the owning page is disposed (see
     // _onAPIComplete).
@@ -336,15 +325,14 @@ class InvokeAPIController {
     EnsembleAction? onErrorAction =
         EnsembleAction.from(apiDefinition['onError']);
     if (onErrorAction != null) {
-      ScreenController().nowExecuteAction(
-          context, onErrorAction, apiMap, scopeManager,
+      ScreenController().nowExecuteAction(context, onErrorAction, scopeManager,
           event: apiEvent);
     }
 
     // if our Action has onError, invoke that next
     if (action.onError != null) {
       ScreenController().nowExecuteAction(
-          context, action.onError!, apiMap, scopeManager,
+          context, action.onError!, scopeManager,
           event: apiEvent);
     }
 
