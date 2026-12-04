@@ -211,9 +211,7 @@ class ActionScopeUtil {
     apiMap?.forEach((key, _) {
       // An API declared in this scope shadows a same-named parent API, so its
       // response binding must shadow the parent's APIResponse as well.
-      if (!childScope.dataContext.getContextMap().containsKey(key)) {
-        childScope.dataContext.addInvokableContext(key, APIResponse());
-      }
+      childScope.dataContext.addInvokableContext(key, APIResponse());
     });
 
     for (final String param in parameters) {

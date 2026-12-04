@@ -329,9 +329,7 @@ class ViewUtil {
     // add all the widget API names to our context as Invokable
     customModel.apiMap?.forEach((key, _) {
       // A widget API shadows same-named parent APIs and their response bindings.
-      if (!customScope.dataContext.getContextMap().containsKey(key)) {
-        customScope.dataContext.addInvokableContext(key, APIResponse());
-      }
+      customScope.dataContext.addInvokableContext(key, APIResponse());
     });
 
     // execute Global JavaScript code if present
