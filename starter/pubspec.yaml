@@ -170,6 +170,30 @@ dependencies:
   #     ref: main
   #     path: modules/ensemble_stripe
 
+  # Apple TV (tvOS) plugin packages. Turn them on with `npm run hasAppleTV`
+  # (or `dart run scripts/enable_tvos.dart`) and build with flutter-tvos.
+  # Normal Flutter builds ignore them. See doc/APPLE_TV.md.
+  # Used by Ensemble itself:
+  # [tvos] shared_preferences_tvos: ^0.0.3
+  # [tvos] path_provider_tvos: ^0.0.3
+  # [tvos] flutter_secure_storage_tvos: ^0.0.3
+  # [tvos] sqflite_tvos: ^0.0.3
+  # [tvos] connectivity_plus_tvos: ^0.0.2
+  # [tvos] url_launcher_tvos: ^0.0.2
+  # [tvos] wakelock_plus_tvos: ^0.0.2
+  # [tvos] video_player_tvos: ^0.0.2
+  # [tvos] audioplayers_tvos: ^0.0.2
+  # [tvos] firebase_core_tvos: ^0.0.4
+  # [tvos] cloud_firestore_tvos: ^0.0.2
+  # [tvos] cloud_functions_tvos: ^0.0.2
+  # [tvos] firebase_messaging_tvos: ^0.0.3
+  # [tvos] firebase_app_check_tvos: ^0.0.3
+  # Added only when the matching module is enabled:
+  # [tvos:ensemble_firebase_analytics] firebase_analytics_tvos: ^0.0.2
+  # [tvos:ensemble_firebase_analytics] firebase_crashlytics_tvos: ^0.0.3
+  # [tvos:ensemble_remote_config] firebase_remote_config_tvos: ^0.0.2
+  # [tvos:ensemble_auth] firebase_auth_tvos: ^0.0.2
+
   # The following adds the Cupertino Icons font to your application.
   # Use with the CupertinoIcons class for iOS style icons.
   cupertino_icons: ^1.0.2

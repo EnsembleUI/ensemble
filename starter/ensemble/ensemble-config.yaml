@@ -102,6 +102,10 @@ environmentVariables:
   # This asset value is empty, meaning a reference of {env.exampleAssetVariable}pic.png
   # will be loaded locally from /ensemble/assets/pic.png
   exampleAssetVariable:
+  # Apple TV only: draw the app at Android TV's size (960x540) and scale it up
+  # 2x, so the same screens look the same on Apple TV and Android TV. Remove or
+  # set to false to use Apple TV's own 1920x1080 size. See doc/APPLE_TV.md.
+  APPLE_TV_ANDROID_TV_SIZE: true
 
 # uncomment the following when using firebase analytics.
 # For iOS - Make sure that GoogleService-Info.plist is placed under the ios/Runner folder AND has been added to the Xcode project. Just putting the file under Runner folder is NOT sufficient, it has to be added to the prject using Xcode.

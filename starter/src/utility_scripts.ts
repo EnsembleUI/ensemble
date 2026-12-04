@@ -20,6 +20,21 @@ export const commonParameters: Parameter[] = [
 // Custom Scripts (standalone Dart scripts)
 export const scripts: Script[] = [
   {
+    // Apple TV plugin packages; see doc/APPLE_TV.md
+    name: 'tvos',
+    path: 'scripts/enable_tvos.dart',
+    parameters: [
+      {
+        // `npm run hasAppleTV disable=true` turns the packages off again
+        key: 'disable',
+        question: 'Turn the Apple TV packages off instead?',
+        type: 'select',
+        choices: ['no', 'yes'],
+        platform: ['ios', 'android', 'web'],
+      },
+    ],
+  },
+  {
     name: 'generateKeystore',
     path: 'scripts/generate_keystore.dart',
     parameters: [

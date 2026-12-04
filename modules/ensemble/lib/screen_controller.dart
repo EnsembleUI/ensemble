@@ -20,6 +20,7 @@ import 'package:ensemble/framework/stub/camera_manager.dart';
 import 'package:ensemble/framework/stub/face_camera_manager.dart';
 import 'package:ensemble/framework/theme/theme_loader.dart';
 import 'package:ensemble/framework/theme_manager.dart';
+import 'package:ensemble/framework/tv/apple_tv_scroll.dart';
 import 'package:ensemble/framework/tv/tv_focus_provider.dart';
 import 'package:ensemble/framework/view/data_scope_widget.dart';
 import 'package:ensemble/framework/view/page.dart' as ensemble;
@@ -806,6 +807,8 @@ class ScreenController {
           child: screenWidget,
         );
       }
+      // Same for scrolling: the host app's scroll behavior would apply.
+      screenWidget = withAppleTVScrollBehavior(screenWidget);
     }
 
     Map<String, dynamic>? defaultTransitionOptions =
