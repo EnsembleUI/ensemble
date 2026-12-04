@@ -1,3 +1,7 @@
+## 1.3.7
+
+ - **PERF**(image): cheaper bundled-asset lookup and decode size for bundled images ([#2426](https://github.com/ensembleUI/ensemble/issues/2426)). ([832cce47](https://github.com/ensembleUI/ensemble/commit/832cce470feb42a0d88e2f0e441ab231beeb361f))
+
 ## 1.3.6
 
  - **FEAT**: introduce global action support in ensemble test runner ([#2422](https://github.com/ensembleUI/ensemble/issues/2422)). ([ee6062c7](https://github.com/ensembleUI/ensemble/commit/ee6062c7f1dfe0cc2ee62013dfbe84858b18dfa8))

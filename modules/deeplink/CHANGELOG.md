@@ -1,3 +1,7 @@
+## 1.3.7
+
+ - Bump "ensemble_deeplink" to `1.3.7`.
+
 ## 1.3.6
 
  - Bump "ensemble_deeplink" to `1.3.6`.
