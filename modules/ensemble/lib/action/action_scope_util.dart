@@ -93,44 +93,6 @@ class ActionScopeUtil {
     return normalizeActionDefinition(yaml) ?? YamlMap();
   }
 
-  /// Save page-level API entries that a reusable action will override via
-  /// [createChildScope]. Call before [prepareScope] and pair with
-  /// [restorePageApisAfterAction] in a `finally` block.
-  static Map<String, YamlMap?>? snapshotPageApisForAction(
-      ScopeManager parentScope, Map<String, YamlMap>? actionApiMap) {
-    if (actionApiMap == null || actionApiMap.isEmpty) {
-      return null;
-    }
-
-    final pageApiMap = parentScope.pageData.apiMap ??= {};
-    final snapshot = <String, YamlMap?>{};
-    for (final key in actionApiMap.keys) {
-      snapshot[key] = pageApiMap.containsKey(key) ? pageApiMap[key] : null;
-    }
-    return snapshot;
-  }
-
-  /// Restores page API definitions after a reusable action finishes.
-  static void restorePageApisAfterAction(
-      ScopeManager parentScope, Map<String, YamlMap?>? snapshot) {
-    if (snapshot == null || snapshot.isEmpty) {
-      return;
-    }
-
-    final pageApiMap = parentScope.pageData.apiMap;
-    if (pageApiMap == null) {
-      return;
-    }
-
-    snapshot.forEach((key, original) {
-      if (original == null) {
-        pageApiMap.remove(key);
-      } else {
-        pageApiMap[key] = original;
-      }
-    });
-  }
-
   static Map<String, YamlMap>? parseApiMap(YamlMap definition) {
     final dynamic apiNode = definition['API'];
     if (apiNode is! YamlMap) {
@@ -225,7 +187,7 @@ class ActionScopeUtil {
     );
   }
 
-  /// Prepare a child scope with imports, APIs, global code, and input parameters.
+  /// Prepare a child scope with imports, scoped APIs, global code, and inputs.
   static PreparedActionScope prepareScope({
     required ScopeManager parentScope,
     required YamlMap definition,
@@ -243,11 +205,13 @@ class ActionScopeUtil {
 
     final ScopeManager childScope = parentScope.createChildScope(
       childImportedCode: importedCode,
-      mergedApiMap: apiMap,
+      localApiMap: apiMap,
     );
 
-    apiMap?.forEach((key, value) {
-      if (!childScope.dataContext.hasContext(key)) {
+    apiMap?.forEach((key, _) {
+      // An API declared in this scope shadows a same-named parent API, so its
+      // response binding must shadow the parent's APIResponse as well.
+      if (!childScope.dataContext.getContextMap().containsKey(key)) {
         childScope.dataContext.addInvokableContext(key, APIResponse());
       }
     });

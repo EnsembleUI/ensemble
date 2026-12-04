@@ -282,8 +282,9 @@ Action:
       name: getUser
 ```
 
-Action-scoped APIs are merged into the page `apiMap` while the action runs,
-so bindings like `${getUser.body}` work inside the action. Prefer
+Action-scoped APIs stay in the action's scope and shadow page APIs with the
+same name. Child scopes, including asynchronous API callbacks, inherit these
+definitions. Bindings like `${getUser.body}` work inside the action. Prefer
 `dispatchEvent` to pass API results to the caller rather than relying on
 screen-level bindings.
 
