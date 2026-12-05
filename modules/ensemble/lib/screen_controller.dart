@@ -166,17 +166,19 @@ class ScreenController {
       BuildContext context, ScopeManager scopeManager, EnsembleAction action,
       {EnsembleEvent? event}) {
     return runZoned(
-      () => nowExecuteAction(
-          context, action, scopeManager.pageData.apiMap, scopeManager,
-          event: event),
+      () => nowExecuteAction(context, action, scopeManager, event: event),
       zoneValues: {_executionScopeZoneKey: scopeManager},
     );
   }
 
   /// internally execute an Action
   Future<void> nowExecuteAction(BuildContext context, EnsembleAction action,
-      Map<String, YamlMap>? apiMap, ScopeManager providedScopeManager,
+      ScopeManager providedScopeManager,
       {EnsembleEvent? event}) async {
+    // Resolve APIs from the executing scope so action/widget overlays remain
+    // available to asynchronous callbacks after the initial dispatch returns.
+    final scopedApiMap = providedScopeManager.resolveApiMap();
+
     // create a new ephemeral scope to append common data.
     // ScopeManager scopeManager =
     //     providedScopeManager.createChildScope(ephemeral: true);
@@ -214,12 +216,12 @@ class ScreenController {
             context,
             scopeManager,
             action,
-            () => _execute(context, action, apiMap, scopeManager,
+            () => _execute(context, action, scopedApiMap, scopeManager,
                 isolated: true)),
         zoneValues: {_executionScopeZoneKey: scopeManager},
       );
     }
-    return _execute(context, action, apiMap, scopeManager);
+    return _execute(context, action, scopedApiMap, scopeManager);
   }
 
   Future<void> _execute(BuildContext context, EnsembleAction action,

@@ -36,7 +36,10 @@ import 'package:yaml/yaml.dart';
 ///  - PageBindingManager: managing event bindings at the page level
 class ScopeManager extends IsScopeManager with ViewBuilder, PageBindingManager {
   ScopeManager(this._dataContext, this.pageData,
-      {this.ephemeral = false, this.importedCode});
+      {this.ephemeral = false,
+      this.importedCode,
+      Map<String, YamlMap>? localApiMap})
+      : _localApiMap = localApiMap;
 
   bool ephemeral;
   final DataContext _dataContext;
@@ -44,6 +47,28 @@ class ScopeManager extends IsScopeManager with ViewBuilder, PageBindingManager {
   ScopeManager? _parent;
   ScopeManager? get parent => _parent;
   List<ParsedCode>? importedCode;
+  final Map<String, YamlMap>? _localApiMap;
+
+  /// APIs visible to this scope, with the nearest scope taking precedence.
+  /// Page APIs are the base layer; widget and action APIs stay local to their
+  /// scope so asynchronous callbacks and concurrent action invocations cannot
+  /// overwrite or prematurely remove each other's definitions.
+  Map<String, YamlMap> resolveApiMap() {
+    final resolved = <String, YamlMap>{...?pageData.apiMap};
+    final scopes = <ScopeManager>[];
+    ScopeManager? scope = this;
+    while (scope != null) {
+      scopes.add(scope);
+      scope = scope._parent;
+    }
+    for (final scopedManager in scopes.reversed) {
+      final localApiMap = scopedManager._localApiMap;
+      if (localApiMap != null) {
+        resolved.addAll(localApiMap);
+      }
+    }
+    return resolved;
+  }
 
   // TODO: have proper root scope
   RootScope rootScope = Ensemble().rootScope();
@@ -231,7 +256,7 @@ class ScopeManager extends IsScopeManager with ViewBuilder, PageBindingManager {
   ScopeManager createChildScope(
       {bool ephemeral = false,
       List<ParsedCode>? childImportedCode,
-      Map<String, YamlMap>? mergedApiMap}) {
+      Map<String, YamlMap>? localApiMap}) {
     //if the same code has been imported before in the parent scope, we will not import and evaluate it
     //again in the child scope. This ensures that the child scope won't override variables defined in the parent
     //scope. This is how HTML works when js is included as <script> tags i.e. if the same js file is included
@@ -252,21 +277,9 @@ class ScopeManager extends IsScopeManager with ViewBuilder, PageBindingManager {
     //widgets further down the chain get all the accumulated imports and don't re-evaluate and override
     List<ParsedCode> combined = [...?importedCode, ...childImports];
 
-    // If mergedApiMap is provided, merge widget APIs with parent APIs
-    // Widget APIs take precedence (shadow parent APIs with same name)
-    // Since PageData is shared across all scopes on a page, we merge APIs into the existing PageData
-    // This makes widget APIs accessible within the widget and its children
-    if (mergedApiMap != null && mergedApiMap.isNotEmpty) {
-      if (pageData.apiMap == null) {
-        pageData.apiMap = {};
-      }
-      // Merge widget APIs into parent APIs (widget APIs override parent APIs with same name)
-      pageData.apiMap!.addAll(mergedApiMap);
-    }
-
     ScopeManager childScope = ScopeManager(
         dataContext.clone().evalImports(childImports), pageData,
-        ephemeral: ephemeral, importedCode: combined);
+        ephemeral: ephemeral, importedCode: combined, localApiMap: localApiMap);
     childScope._parent = this;
     return childScope;
   }
@@ -291,7 +304,7 @@ abstract class IsScopeManager {
   ScopeManager createChildScope(
       {bool ephemeral = false,
       List<ParsedCode>? childImportedCode,
-      Map<String, YamlMap>? mergedApiMap});
+      Map<String, YamlMap>? localApiMap});
 
   ScopeManager get me;
 }
