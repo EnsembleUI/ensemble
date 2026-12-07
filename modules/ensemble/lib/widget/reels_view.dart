@@ -137,9 +137,22 @@ class ReelsViewState extends EWidgetState<ReelsView> with TemplatedWidgetState {
 
   void _onDataChanged(List dataList) {
     if (!mounted) return;
+    // When items before the active one are dropped, stay on the same item:
+    // jump (no animation, no onItemChange) to its new index.
+    final activeKey = _restored && _settledIndex < _data.length
+        ? _itemKey(_settledIndex)
+        : null;
     setState(() {
       _data = dataList;
     });
+    if (activeKey != null) {
+      final newIndex = _indexOfKey(activeKey);
+      if (newIndex != null && newIndex != _settledIndex) {
+        _settledIndex = newIndex;
+        widget._controller.currentIndex = newIndex;
+        if (_pageController.hasClients) _pageController.jumpToPage(newIndex);
+      }
+    }
     _endReachedArmed = true;
     WidgetsBinding.instance.addPostFrameCallback((_) => _restorePosition());
   }
@@ -188,6 +201,9 @@ class ReelsViewState extends EWidgetState<ReelsView> with TemplatedWidgetState {
           child: item ?? const SizedBox.shrink(),
         );
       },
+      // Pages keep their state (and players) when items before them are dropped.
+      findChildIndexCallback: (key) =>
+          key is ValueKey<String> ? _indexOfKey(key.value) : null,
     );
     return BoxWrapper(
       boxController: widget._controller,
@@ -206,6 +222,13 @@ class ReelsViewState extends EWidgetState<ReelsView> with TemplatedWidgetState {
       if (item is Map && item[field] != null) return item[field].toString();
     }
     return 'index:$index';
+  }
+
+  int? _indexOfKey(String key) {
+    for (var i = 0; i < _data.length; i++) {
+      if (_itemKey(i) == key) return i;
+    }
+    return null;
   }
 
   void _onPageChanged(int index) {
