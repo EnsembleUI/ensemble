@@ -175,4 +175,44 @@ void main() {
       expect(image.controller.resizedWidth, isNull);
     });
   });
+
+  group('blur', () {
+    const networkSource = 'https://example.com/logo.png';
+
+    test('Image parses blur and ignores invalid values', () {
+      final image = EnsembleImage();
+      expect(image.controller.blur, isNull);
+
+      image.setProperty('blur', 12);
+      expect(image.controller.blur, 12);
+      expect(image.getters()['blur']?.call(), 12);
+
+      image.setProperty('blur', -1);
+      expect(image.controller.blur, isNull);
+
+      image.setProperty('blur', 'invalid');
+      expect(image.controller.blur, isNull);
+    });
+
+    testWidgets('blur keeps the image size and can be removed at runtime',
+        (tester) async {
+      final image = EnsembleImage()
+        ..setProperty('source', networkSource)
+        ..setProperty('width', 100)
+        ..setProperty('height', 80);
+
+      await tester.pumpWidget(
+          TestUtils.wrapTestWidgetWithScope(Center(child: image)));
+      final size = tester.getSize(find.byType(EnsembleImage));
+
+      image.setProperty('blur', 10);
+      await tester.pump();
+      expect(find.byType(ImageFiltered), findsOneWidget);
+      expect(tester.getSize(find.byType(EnsembleImage)), size);
+
+      image.setProperty('blur', 0);
+      await tester.pump();
+      expect(find.byType(ImageFiltered), findsNothing);
+    });
+  });
 }

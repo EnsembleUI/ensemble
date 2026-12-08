@@ -1,4 +1,5 @@
 import 'dart:io' as io;
+import 'dart:ui' as ui;
 
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:ensemble/action/haptic_action.dart';
@@ -45,6 +46,7 @@ class EnsembleImage extends StatefulWidget
       'fit': () => _controller.fit,
       'resizedWidth': () => _controller.resizedWidth,
       'resizedHeight': () => _controller.resizedHeight,
+      'blur': () => _controller.blur,
       'filterQuality': () => _controller.filterQuality?.name,
       'placeholderColor': () => _controller.placeholderColor,
       'colorFilter': () =>
@@ -75,6 +77,7 @@ class EnsembleImage extends StatefulWidget
           _controller.resizedHeight = Utils.optionalInt(height, min: 1),
       'filterQuality': (value) =>
           _controller.filterQuality = FilterQuality.values.from(value),
+      'blur': (value) => _controller.blur = Utils.optionalDouble(value, min: 0),
       'placeholderColor': (value) =>
           _controller.placeholderColor = Utils.getColor(value),
       'loadingWidget': (widget) => _controller.loadingWidget = widget,
@@ -115,6 +118,8 @@ class ImageController extends BoxController {
   // resizedWidth or resizedHeight but not both so the aspect ratio is maintained
   int? resizedWidth;
   int? resizedHeight;
+  // Gaussian blur sigma in logical pixels.
+  double? blur;
 
   // How the image is sampled when drawn at a different size than its decoded
   // size. Null keeps each image type's existing default (low for network
@@ -156,6 +161,38 @@ class ImageState extends EWidgetState<EnsembleImage> {
           loadingWidget: loadingWidget,
         );
       }
+    }
+
+    final blur = widget._controller.blur;
+    if (blur != null && blur > 0) {
+      final blurred = ImageFiltered(
+        imageFilter: ui.ImageFilter.blur(sigmaX: blur, sigmaY: blur),
+        child: image,
+      );
+      // Impeller fades a blur at its edges, so when the box size is known,
+      // draw it 3 sigma larger on each side and clip back to the box.
+      final width = widget._controller.width;
+      final height = widget._controller.height;
+      image = ClipRect(
+        child: LayoutBuilder(builder: (context, constraints) {
+          final size = constraints.isTight
+              ? constraints.biggest
+              : width != null && height != null
+                  ? Size(width.toDouble(), height.toDouble())
+                  : null;
+          if (size == null) return blurred;
+          return SizedBox.fromSize(
+            size: size,
+            child: OverflowBox(
+              minWidth: size.width + blur * 6,
+              maxWidth: size.width + blur * 6,
+              minHeight: size.height + blur * 6,
+              maxHeight: size.height + blur * 6,
+              child: blurred,
+            ),
+          );
+        }),
+      );
     }
 
     Widget rtn = BoxWrapper(
