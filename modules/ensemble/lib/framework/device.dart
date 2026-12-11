@@ -49,6 +49,8 @@ class Device
       "orientation": () => screenOrientation,
       "safeAreaTop": () => safeAreaTop,
       "safeAreaBottom": () => safeAreaBottom,
+      "safeAreaLeft": () => safeAreaLeft,
+      "safeAreaRight": () => safeAreaRight,
       "pixelRatio": () => pixelRatio,
 
       // Misc Info
@@ -117,6 +119,8 @@ mixin MediaQueryCapability {
   String get screenOrientation => _getData().orientation.name;
   int get safeAreaTop => _getData().padding.top.toInt();
   int get safeAreaBottom => _getData().padding.bottom.toInt();
+  int get safeAreaLeft => _getData().padding.left.toInt();
+  int get safeAreaRight => _getData().padding.right.toInt();
 
   /// Physical pixels per logical pixel, e.g. 2.0 on a 1080p Android TV.
   double get pixelRatio => _getData().devicePixelRatio;
