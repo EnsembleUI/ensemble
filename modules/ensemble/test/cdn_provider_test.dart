@@ -12,11 +12,11 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
   group('CDN User-Agent', () {
-    test('cdnUserAgent formats Ensemble version, platform, and app name', () {
+    test('cdnUserAgent includes app name and normalizes platform', () {
       expect(
         CdnDefinitionProvider.cdnUserAgent(
           version: '1.2.44',
-          platform: 'android',
+          platform: 'Android',
           appName: 'ensemble_live',
         ),
         'Ensemble/1.2.44 (android; ensemble_live)',

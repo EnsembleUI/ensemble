@@ -1149,18 +1149,19 @@ class CdnDefinitionProvider extends DefinitionProvider {
     return headers;
   }
 
-  /// Builds the CDN User-Agent string, e.g.
-  /// `Ensemble/1.2.44 (android; ensemble_live)`.
+  /// Builds the CDN User-Agent with runtime, normalized platform, and host app,
+  /// e.g. `Ensemble/1.2.44 (android; ensemble_live)`.
   @visibleForTesting
   static String cdnUserAgent({
     required String version,
     required String platform,
     String? appName,
   }) {
+    final normalizedPlatform = platform.toLowerCase();
     final trimmedAppName = appName?.trim();
     final suffix = trimmedAppName != null && trimmedAppName.isNotEmpty
-        ? '$platform; $trimmedAppName'
-        : platform;
+        ? '$normalizedPlatform; $trimmedAppName'
+        : normalizedPlatform;
     return 'Ensemble/$version ($suffix)';
   }
 
