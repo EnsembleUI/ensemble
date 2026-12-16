@@ -215,4 +215,47 @@ void main() {
       expect(find.byType(ImageFiltered), findsNothing);
     });
   });
+
+  group('fade durations', () {
+    const networkSource = 'https://example.com/logo.png';
+
+    testWidgets('not set: CachedNetworkImage defaults are kept',
+        (tester) async {
+      final image = EnsembleImage();
+      image.setProperty('source', networkSource);
+      expect(image.getters()['fadeInDuration']?.call(), isNull);
+
+      await tester.pumpWidget(TestUtils.wrapTestWidgetWithScope(image));
+
+      final cached =
+          tester.widget<CachedNetworkImage>(find.byType(CachedNetworkImage));
+      expect(cached.fadeInDuration, const Duration(milliseconds: 500));
+      expect(cached.fadeOutDuration, const Duration(milliseconds: 1000));
+    });
+
+    testWidgets('set: applied in milliseconds, 0 shows the image at once',
+        (tester) async {
+      final image = EnsembleImage();
+      image.setProperty('source', networkSource);
+      image.setProperty('fadeInDuration', 0);
+      image.setProperty('fadeOutDuration', 150);
+      expect(image.getters()['fadeInDuration']?.call(), 0);
+      expect(image.getters()['fadeOutDuration']?.call(), 150);
+
+      await tester.pumpWidget(TestUtils.wrapTestWidgetWithScope(image));
+
+      final cached =
+          tester.widget<CachedNetworkImage>(find.byType(CachedNetworkImage));
+      expect(cached.fadeInDuration, Duration.zero);
+      expect(cached.fadeOutDuration, const Duration(milliseconds: 150));
+    });
+
+    test('invalid values mean not set', () {
+      final image = EnsembleImage();
+      image.setProperty('fadeInDuration', -1);
+      image.setProperty('fadeOutDuration', 'slow');
+      expect(image.controller.fadeInDuration, isNull);
+      expect(image.controller.fadeOutDuration, isNull);
+    });
+  });
 }
