@@ -49,7 +49,6 @@ class _TestUtils {
 
 ReelsView _buildView({int count = 30, int preloadPages = 0}) {
   final view = ReelsView();
-  view.controller.itemKey = 'id';
   view.controller.prefetchThreshold = 2;
   view.controller.preloadPages = preloadPages;
   view.controller.itemTemplate = ItemTemplate(
@@ -58,6 +57,7 @@ ReelsView _buildView({int count = 30, int preloadPages = 0}) {
     {
       'Text': {'text': '\${item.label}'},
     },
+    key: '\${item.id}',
     indexId: 'index',
   );
   return view;
@@ -189,13 +189,13 @@ void main() {
     scope.dataContext.addDataContextById('items', initial);
 
     final view = ReelsView();
-    view.controller.itemKey = 'id';
     view.controller.itemTemplate = ItemTemplate(
         '\${items}',
         'item',
         {
           'Text': {'text': '\${item.label}'},
         },
+        key: '\${item.id}',
         indexId: 'index');
 
     final dataScope = DataScopeWidget(
@@ -458,7 +458,6 @@ void main() {
       view = ReelsView();
       if (currentIndex != null) view.setProperty('currentIndex', currentIndex);
       view.controller
-        ..itemKey = 'id'
         ..onItemChange = changes = _RecordingAction()
         ..onScrollEnd = scrollEnd = _RecordingAction()
         ..itemTemplate = ItemTemplate(
@@ -467,6 +466,7 @@ void main() {
             {
               'Text': {'text': r'${item.id}'},
             },
+            key: r'${item.id}',
             indexId: 'index');
       await tester.pumpWidget(
         MaterialApp(
@@ -569,9 +569,7 @@ void main() {
     testWidgets('still updates after the widget was rebuilt', (tester) async {
       await show(tester, ['a', 'b', 'c']);
       final old = view;
-      view = ReelsView()
-        ..controller.itemKey = 'id'
-        ..controller.itemTemplate = old.controller.itemTemplate;
+      view = ReelsView()..controller.itemTemplate = old.controller.itemTemplate;
       await tester.pumpWidget(
         MaterialApp(
             home: Scaffold(
@@ -729,6 +727,45 @@ ReelsView:
     await tester.fling(find.byType(Scrollable), const Offset(0, -350), 1000);
     await tester.pumpAndSettle();
     expect(find.text('Two'), findsOneWidget);
+  });
+
+  testWidgets('key from the YAML item-template keeps the shown item',
+      (tester) async {
+    late ScopeManager scope;
+    final model = ViewUtil.buildModel(loadYaml(r'''
+ReelsView:
+  item-template:
+    data: ${items}
+    name: reel
+    key: ${reel.id}
+    template:
+      Text:
+        text: ${reel.id}
+'''), {});
+    await tester.pumpWidget(_TestUtils.wrapWithScope(Builder(
+      builder: (context) {
+        scope = DataScopeWidget.getScope(context)!;
+        scope.dataContext.addDataContextById('items', [
+          for (final id in ['a', 'b', 'c']) {'id': id}
+        ]);
+        return scope.buildWidget(model);
+      },
+    )));
+    await tester.pumpAndSettle();
+    final view = tester.widget<ReelsView>(find.byType(ReelsView));
+    view.controller.next();
+    await tester.pumpAndSettle();
+    expect(find.text('b'), findsOneWidget);
+
+    final items = [
+      for (final id in ['x', 'a', 'b', 'c']) {'id': id}
+    ];
+    scope.dataContext.addDataContextById('items', items);
+    scope.dispatch(ModelChangeEvent(SimpleBindingSource('items'), items,
+        bindingScope: scope));
+    await tester.pumpAndSettle();
+    expect(find.text('b'), findsOneWidget);
+    expect(view.controller.currentIndex, 2);
   });
 
   group('children', () {

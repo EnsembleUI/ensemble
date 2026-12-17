@@ -1,5 +1,6 @@
 import 'package:ensemble/framework/action.dart';
 import 'package:ensemble/framework/event.dart';
+import 'package:ensemble/framework/view/data_scope_widget.dart';
 import 'package:ensemble/framework/extensions.dart';
 import 'package:ensemble/framework/widget/has_children.dart';
 import 'package:ensemble/framework/widget/widget.dart';
@@ -45,7 +46,6 @@ class ReelsView extends StatefulWidget
             _controller.pullToRefresh = PullToRefresh.fromMap(value, this),
         'preloadPages': (value) =>
             _controller.preloadPages = Utils.optionalInt(value, min: 0),
-        'itemKey': (value) => _controller.itemKey = Utils.optionalString(value),
         'direction': (value) => _controller.direction = Axis.values.from(value),
         'enableScrollGesture': (value) =>
             _controller.enableScrollGesture = Utils.optionalBool(value),
@@ -100,7 +100,6 @@ class ReelsViewController extends BoxController {
   int? prefetchThreshold;
   int? preloadPages;
   PullToRefresh? pullToRefresh;
-  String? itemKey;
   Axis? direction;
   bool? enableScrollGesture;
   int currentIndex = 0;
@@ -250,13 +249,23 @@ class ReelsViewState extends EWidgetState<ReelsView>
       : buildWidgetForIndex(context, _data, widget._controller.itemTemplate!,
           index - _childCount);
 
+  // The item-template's key, worked out for each item like its template.
   List<String> _buildKeys() {
-    final field = widget._controller.itemKey;
+    final template = widget._controller.itemTemplate;
+    final scope = DataScopeWidget.getScope(context)?.dataContext;
     final used = <String>{};
     return List.generate(itemCount, (index) {
       if (index < _childCount) return 'child:$index';
-      final item = _data[index - _childCount];
-      final key = item is Map ? item[field]?.toString() : null;
+      final dataIndex = index - _childCount;
+      final key = template?.key == null || scope == null
+          ? null
+          : scope
+              .createChildContext(initialMap: {
+                template!.name: _data[dataIndex],
+                template.indexId: dataIndex,
+              })
+              .eval(template.key)
+              ?.toString();
       return key != null && used.add(key) ? key : 'index:$index';
     });
   }
