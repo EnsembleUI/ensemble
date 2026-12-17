@@ -12,7 +12,7 @@ import 'package:ensemble/widget/helpers/controllers.dart';
 import 'package:ensemble/widget/helpers/pull_to_refresh_container.dart';
 import 'package:ensemble_ts_interpreter/invokables/invokable.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart' show ScrollCacheExtent;
+import 'package:flutter/rendering.dart' show CacheExtentStyle;
 
 /// Full-screen paged feed for Reels; vertical unless `direction` says horizontal.
 /// It only owns scrolling and page identity; data, playback and UI stay in YAML.
@@ -36,8 +36,7 @@ class ReelsView extends StatefulWidget
 
   @override
   Map<String, Function> setters() => {
-        'currentIndex': (value) =>
-            _controller.currentIndex = Utils.getInt(value, fallback: 0),
+        'currentIndex': _setCurrentIndex,
         'prefetchThreshold': (value) =>
             _controller.prefetchThreshold = Utils.optionalInt(value, min: 0),
         'pullToRefresh': (value) =>
@@ -53,12 +52,17 @@ class ReelsView extends StatefulWidget
             EnsembleAction.from(action, initiator: this),
       };
 
+  void _setCurrentIndex(dynamic value) {
+    final index = Utils.getInt(value, fallback: 0);
+    _controller.currentIndex = index;
+    _controller._requestedIndex = index;
+  }
+
   /// Not visual: notifying would rebuild the whole item feed for nothing.
   @override
   void setProperty(dynamic prop, dynamic val) {
     if (prop == 'currentIndex') {
-      _controller.currentIndex = Utils.getInt(val, fallback: 0);
-      return;
+      return _setCurrentIndex(val);
     }
     super.setProperty(prop, val);
   }
@@ -74,7 +78,6 @@ class ReelsView extends StatefulWidget
         'next': () => _controller.next(),
         'previous': () => _controller.previous(),
         'animateToIndex': (int index) => _controller.animateToIndex(index),
-        'retryEndReached': () => _controller.retryEndReached(),
       };
 
   @override
@@ -94,6 +97,9 @@ class ReelsViewController extends BoxController {
   Axis? direction;
   int currentIndex = 0;
 
+  // The last index set from YAML, unlike [currentIndex], which follows swipes.
+  int? _requestedIndex;
+
   ReelsViewState? _state;
 
   int get itemCount => _state?.itemCount ?? 0;
@@ -103,8 +109,6 @@ class ReelsViewController extends BoxController {
   void previous() => _state?.previousPage();
 
   void animateToIndex(int index) => _state?.animateToIndex(index);
-
-  void retryEndReached() => _state?.retryEndReached();
 }
 
 class ReelsViewState extends EWidgetState<ReelsView> with TemplatedWidgetState {
@@ -144,6 +148,7 @@ class ReelsViewState extends EWidgetState<ReelsView> with TemplatedWidgetState {
     final activeKey = _restored && _settledIndex < _data.length
         ? _itemKey(_settledIndex)
         : null;
+    final countChanged = dataList.length != _data.length;
     setState(() {
       _data = dataList;
     });
@@ -156,7 +161,11 @@ class ReelsViewState extends EWidgetState<ReelsView> with TemplatedWidgetState {
       }
     }
     _endReachedArmed = true;
-    WidgetsBinding.instance.addPostFrameCallback((_) => _restorePosition());
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _restorePosition();
+      // For a list too short to swipe; an unchanged size means nothing is left.
+      if (mounted && countChanged) _checkEndReached(_settledIndex);
+    });
   }
 
   void _restorePosition() {
@@ -187,25 +196,24 @@ class ReelsViewState extends EWidgetState<ReelsView> with TemplatedWidgetState {
     // Keeps this many pages built on each side of the active one.
     final preloadPages = widget._controller.preloadPages ?? 0;
     final pullToRefresh = widget._controller.pullToRefresh;
-    final Widget pages = PageView.builder(
+    final Widget pages = _Pages(
       controller: _pageController,
-      physics: const PageScrollPhysics(),
-      allowImplicitScrolling: preloadPages > 0,
-      scrollCacheExtent: ScrollCacheExtent.viewport(preloadPages.toDouble()),
-      itemCount: _data.length,
+      direction: widget._controller.direction ?? Axis.vertical,
+      preloadPages: preloadPages,
       onPageChanged: _onPageChanged,
-      scrollDirection: widget._controller.direction ?? Axis.vertical,
-      pageSnapping: true,
-      itemBuilder: (context, index) {
-        final item = buildWidgetForIndex(context, _data, template, index);
-        return KeyedSubtree(
-          key: ValueKey(_itemKey(index)),
-          child: item ?? const SizedBox.shrink(),
-        );
-      },
-      // Pages keep their state (and players) when items before them are dropped.
-      findChildIndexCallback: (key) =>
-          key is ValueKey<String> ? _indexOfKey(key.value) : null,
+      delegate: SliverChildBuilderDelegate(
+        (context, index) {
+          final item = buildWidgetForIndex(context, _data, template, index);
+          return KeyedSubtree(
+            key: ValueKey(_itemKey(index)),
+            child: item ?? const SizedBox.shrink(),
+          );
+        },
+        childCount: _data.length,
+        // Pages keep their state (and players) when items before them are dropped.
+        findChildIndexCallback: (key) =>
+            key is ValueKey<String> ? _indexOfKey(key.value) : null,
+      ),
     );
     return BoxWrapper(
       boxController: widget._controller,
@@ -268,11 +276,6 @@ class ReelsViewState extends EWidgetState<ReelsView> with TemplatedWidgetState {
     ScreenController().executeAction(context, action);
   }
 
-  void retryEndReached() {
-    _endReachedArmed = true;
-    _checkEndReached(_settledIndex);
-  }
-
   void nextPage() {
     if (_data.isEmpty || !_pageController.hasClients) return;
     _animateTo((_settledIndex + 1).clamp(0, _data.length - 1));
@@ -307,6 +310,11 @@ class ReelsViewState extends EWidgetState<ReelsView> with TemplatedWidgetState {
   @override
   void didUpdateWidget(covariant ReelsView oldWidget) {
     super.didUpdateWidget(oldWidget);
+    // The controller is new: stay on the page unless YAML asks for another.
+    if (widget._controller._requestedIndex ==
+        oldWidget._controller._requestedIndex) {
+      widget._controller.currentIndex = oldWidget._controller.currentIndex;
+    }
 
     if (!_restored || _programmaticScroll) return;
     if (widget._controller.currentIndex != _settledIndex) {
@@ -322,4 +330,67 @@ class ReelsViewState extends EWidgetState<ReelsView> with TemplatedWidgetState {
     _pageController.dispose();
     super.dispose();
   }
+}
+
+/// A [PageView] that can keep more than one page built on each side.
+// TODO(flutter-upgrade): on Flutter >= 3.44 use PageView with scrollCacheExtent.
+class _Pages extends StatelessWidget {
+  const _Pages({
+    required this.controller,
+    required this.direction,
+    required this.preloadPages,
+    required this.onPageChanged,
+    required this.delegate,
+  });
+
+  final PageController controller;
+  final Axis direction;
+  final int preloadPages;
+  final ValueChanged<int> onPageChanged;
+  final SliverChildDelegate delegate;
+
+  @override
+  Widget build(BuildContext context) {
+    final axisDirection = getAxisDirectionFromAxisReverseAndDirectionality(
+        context, direction, false);
+    return NotificationListener<ScrollUpdateNotification>(
+      onNotification: (notification) {
+        final metrics = notification.metrics;
+        if (notification.depth == 0 && metrics is PageMetrics) {
+          onPageChanged(metrics.page!.round());
+        }
+        return false;
+      },
+      child: Scrollable(
+        axisDirection: axisDirection,
+        controller: controller,
+        physics: _PagesPhysics(allowImplicitScrolling: preloadPages > 0),
+        scrollBehavior:
+            ScrollConfiguration.of(context).copyWith(scrollbars: false),
+        viewportBuilder: (context, position) => Viewport(
+          // ignore: deprecated_member_use
+          cacheExtent: preloadPages.toDouble(),
+          // ignore: deprecated_member_use
+          cacheExtentStyle: CacheExtentStyle.viewport,
+          axisDirection: axisDirection,
+          offset: position,
+          slivers: [SliverFillViewport(delegate: delegate)],
+        ),
+      ),
+    );
+  }
+}
+
+/// Lets a screen reader move on to the preloaded pages, as [PageView] does.
+class _PagesPhysics extends PageScrollPhysics {
+  const _PagesPhysics({required this.allowImplicitScrolling, super.parent});
+
+  @override
+  final bool allowImplicitScrolling;
+
+  @override
+  _PagesPhysics applyTo(ScrollPhysics? ancestor) => _PagesPhysics(
+        allowImplicitScrolling: allowImplicitScrolling,
+        parent: buildParent(ancestor),
+      );
 }

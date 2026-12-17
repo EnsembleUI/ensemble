@@ -46,6 +46,29 @@ void main() {
     expect(Device().screenHeight, 390);
   });
 
+  testWidgets('Device reads the safe area of every side', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        navigatorKey: Utils.globalAppKey,
+        builder: (context, child) {
+          return MediaQuery(
+            data: MediaQuery.of(context).copyWith(
+              padding: const EdgeInsets.fromLTRB(59, 1, 48, 21),
+            ),
+            child: child!,
+          );
+        },
+        home: const SizedBox.shrink(),
+      ),
+    );
+
+    final get = Device().getters();
+    expect(
+      ['Left', 'Top', 'Right', 'Bottom'].map((side) => get['safeArea$side']!()),
+      [59, 1, 48, 21],
+    );
+  });
+
   testWidgets('Device reads the pixel ratio of a 1080p TV', (tester) async {
     await tester.pumpWidget(
       MaterialApp(

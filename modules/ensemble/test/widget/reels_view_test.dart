@@ -86,7 +86,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    await tester.fling(find.byType(PageView), const Offset(0, -350), 1000);
+    await tester.fling(find.byType(Scrollable), const Offset(0, -350), 1000);
     await tester.pumpAndSettle();
 
     expect(view.controller.currentIndex, 1);
@@ -140,11 +140,6 @@ void main() {
     view.controller.animateToIndex(28);
     await tester.pumpAndSettle();
     expect(endReached.calls, 2);
-
-    // A retry can re-fire without moving the page.
-    view.controller.retryEndReached();
-    await tester.pumpAndSettle();
-    expect(endReached.calls, 3);
   });
 
   testWidgets('onEndReached uses the configured prefetch threshold', (
@@ -191,9 +186,13 @@ void main() {
 
     final view = ReelsView();
     view.controller.itemKeyField = 'id';
-    view.controller.itemTemplate = ItemTemplate('\${items}', 'item', {
-      'Text': {'text': '\${item.label}'},
-    }, indexId: 'index');
+    view.controller.itemTemplate = ItemTemplate(
+        '\${items}',
+        'item',
+        {
+          'Text': {'text': '\${item.label}'},
+        },
+        indexId: 'index');
 
     final dataScope = DataScopeWidget(
       scopeManager: scope,
@@ -229,7 +228,8 @@ void main() {
     expect(find.text('Item 1'), findsOneWidget);
   });
 
-  testWidgets('rotating the viewport preserves the active Reel', (tester) async {
+  testWidgets('rotating the viewport preserves the active Reel',
+      (tester) async {
     final view = _buildView();
     final changes = _RecordingAction();
     view.controller.onItemChange = changes;
@@ -355,14 +355,14 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    await tester.fling(find.byType(PageView), const Offset(0, 300), 1000);
+    await tester.fling(find.byType(Scrollable), const Offset(0, 300), 1000);
     await tester.pumpAndSettle();
     expect(refresh.calls, 1);
     expect(view.controller.currentIndex, 0);
 
     view.controller.next();
     await tester.pumpAndSettle();
-    await tester.fling(find.byType(PageView), const Offset(0, 300), 1000);
+    await tester.fling(find.byType(Scrollable), const Offset(0, 300), 1000);
     await tester.pumpAndSettle();
     expect(refresh.calls, 1, reason: 'a pull on a later reel just goes back');
     expect(view.controller.currentIndex, 0);
@@ -375,14 +375,14 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    final before = tester.widget<PageView>(find.byType(PageView));
+    final before = tester.widget<Scrollable>(find.byType(Scrollable));
     // The storage binding writes currentIndex on every swipe.
     view.setProperty('currentIndex', 2);
     await tester.pump();
 
     expect(view.controller.currentIndex, 2);
     expect(
-      identical(tester.widget<PageView>(find.byType(PageView)), before),
+      identical(tester.widget<Scrollable>(find.byType(Scrollable)), before),
       isTrue,
       reason: 'a non-visual property must not rebuild the page feed',
     );
@@ -401,10 +401,92 @@ void main() {
     await tester.pumpWidget(
       _TestUtils.wrapWithScope(SizedBox(width: 300, height: 400, child: view)),
     );
-    expect(find.text('Item 3'), findsOneWidget, reason: 'the first item never shows');
+    expect(find.text('Item 3'), findsOneWidget,
+        reason: 'the first item never shows');
     await tester.pumpAndSettle();
 
     expect(find.text('Item 3'), findsOneWidget);
+  });
+
+  testWidgets(
+      'a rebuilt ReelsView stays on its page unless YAML asks for another',
+      (tester) async {
+    Future<ReelsView> rebuild({int? currentIndex}) async {
+      final view = _buildView();
+      if (currentIndex != null) view.setProperty('currentIndex', currentIndex);
+      await tester.pumpWidget(
+        _TestUtils.wrapWithScope(
+            SizedBox(width: 300, height: 400, child: view)),
+      );
+      await tester.pumpAndSettle();
+      return view;
+    }
+
+    (await rebuild()).controller.animateToIndex(3);
+    await tester.pumpAndSettle();
+
+    expect((await rebuild()).controller.currentIndex, 3);
+    expect(find.text('Item 3'), findsOneWidget);
+
+    await rebuild(currentIndex: 6);
+    expect(find.text('Item 6'), findsOneWidget);
+  });
+
+  testWidgets('a list too short to swipe asks for more until it stops growing',
+      (tester) async {
+    final buildContext = _MockBuildContext();
+    final scope =
+        ScopeManager(DataContext(buildContext: buildContext), PageData());
+    void setItems(int count) {
+      final items =
+          List.generate(count, (i) => {'id': 'item$i', 'label': 'Item $i'});
+      scope.dataContext.addDataContextById('items', items);
+      scope.dispatch(ModelChangeEvent(SimpleBindingSource('items'), items,
+          bindingScope: scope));
+    }
+
+    setItems(1);
+    final view = ReelsView();
+    final endReached = _RecordingAction();
+    view.controller.onEndReached = endReached;
+    view.controller.itemTemplate = ItemTemplate(
+        r'${items}',
+        'item',
+        {
+          'Text': {'text': r'${item.label}'},
+        },
+        indexId: 'index');
+    await tester.pumpWidget(
+      MaterialApp(
+          home: Scaffold(
+              body: DataScopeWidget(scopeManager: scope, child: view))),
+    );
+    await tester.pumpAndSettle();
+    expect(endReached.calls, 1);
+
+    setItems(1);
+    await tester.pumpAndSettle();
+    expect(endReached.calls, 1, reason: 'nothing new came');
+
+    setItems(2);
+    await tester.pumpAndSettle();
+    expect(endReached.calls, 2);
+
+    setItems(10);
+    await tester.pumpAndSettle();
+    expect(endReached.calls, 2, reason: 'enough to swipe through');
+  });
+
+  testWidgets('direction: horizontal swipes sideways', (tester) async {
+    final view = _buildView();
+    view.controller.direction = Axis.horizontal;
+    await tester.pumpWidget(
+      _TestUtils.wrapWithScope(SizedBox(width: 300, height: 400, child: view)),
+    );
+    await tester.pumpAndSettle();
+    await tester.fling(find.byType(Scrollable), const Offset(-250, 0), 1000);
+    await tester.pumpAndSettle();
+    expect(find.text('Item 1'), findsOneWidget);
   });
 
   testWidgets('clamps programmatic navigation at both ends', (tester) async {
