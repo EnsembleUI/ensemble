@@ -41,7 +41,12 @@ class CdnAssetCache {
         _storageDirectoryProvider =
             storageDirectoryProvider ?? _defaultStorageDirectoryProvider;
 
-  static final CdnAssetCache instance = CdnAssetCache();
+  static CdnAssetCache _instance = CdnAssetCache();
+  static CdnAssetCache get instance => _instance;
+
+  /// Replaces [instance], so widget tests can control downloads.
+  @visibleForTesting
+  static set instanceForTesting(CdnAssetCache cache) => _instance = cache;
   static const Duration _assetExpiry = Duration(days: 30);
   static const Duration _lastUsedWriteInterval = Duration(days: 1);
 
