@@ -108,7 +108,9 @@ class ReelsViewController extends BoxController {
 }
 
 class ReelsViewState extends EWidgetState<ReelsView> with TemplatedWidgetState {
-  final PageController _pageController = PageController();
+  // Starts on the saved item: the first item must not show before it.
+  late final PageController _pageController =
+      PageController(initialPage: widget._controller.currentIndex);
 
   List<dynamic> _data = const [];
   int _settledIndex = 0;
@@ -163,7 +165,7 @@ class ReelsViewState extends EWidgetState<ReelsView> with TemplatedWidgetState {
     final target = widget._controller.currentIndex.clamp(0, _data.length - 1);
     if (!_restored) {
       _pageController.jumpToPage(target);
-      _settledIndex = target;
+      if (target != _settledIndex) _onPageChanged(target);
       _restored = true;
       if (widget._controller.currentIndex != target) {
         widget._controller.currentIndex = target;
