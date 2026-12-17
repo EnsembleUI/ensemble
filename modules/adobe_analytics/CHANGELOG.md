@@ -1,3 +1,7 @@
+## 1.3.8
+
+ - Bump "ensemble_adobe_analytics" to `1.3.8`.
+
 ## 1.3.7
 
  - Bump "ensemble_adobe_analytics" to `1.3.7`.

@@ -169,23 +169,12 @@ class CdnDefinitionProvider extends DefinitionProvider {
     return out;
   }
 
-  void _applySecretsFromRoot(Map<String, dynamic> root) {
-    final artifacts = _asMap(root['artifacts']);
-    if (artifacts == null) {
-      // No artifacts -> ensure runtime secrets can't linger.
-      _clearRuntimeSecrets();
-      return;
-    }
-
-    // Per requirement: artifacts.secrets is a flat key/value mapping.
-    final rawSecrets = _asMap(artifacts['secrets']);
-    // Always replace runtime secrets on refresh so deleted keys don't linger.
+  /// Replaces the runtime secrets with [secrets] (artifacts.secrets of the
+  /// current manifest), so deleted keys don't linger after a refresh.
+  void _applySecrets(Map<String, String> secrets) {
     _clearRuntimeSecrets();
-    if (rawSecrets == null || rawSecrets.isEmpty) return;
-
-    rawSecrets.forEach((k, v) {
-      _runtimeSecrets[k.toString()] = v?.toString() ?? '';
-    });
+    if (secrets.isEmpty) return;
+    _runtimeSecrets.addAll(secrets);
 
     // Make secrets visible to `_getSecret()` and any legacy dotenv lookups.
     _assetEnv ??= <String, String>{};
@@ -300,8 +289,7 @@ class CdnDefinitionProvider extends DefinitionProvider {
 
       if (cachedManifest != null && cachedManifest.isNotEmpty) {
         try {
-          final root = _decodeManifestRoot(cachedManifest);
-          _rebuildFromRoot(root);
+          await _rebuildFromJson(cachedManifest);
         } catch (e) {
           // Clear invalid cache
           await _clearCache();
@@ -380,7 +368,7 @@ class CdnDefinitionProvider extends DefinitionProvider {
       final content = await file.readAsString();
       if (content.isEmpty) return null;
       if (_isEncryptedEnvelope(content)) {
-        return _decryptEncryptedManifestEnvelope(content);
+        return await _decryptEncryptedManifestEnvelope(content);
       }
       return content;
     } catch (e) {
@@ -570,13 +558,25 @@ class CdnDefinitionProvider extends DefinitionProvider {
     );
   }
 
-  /// Decrypt encrypted-manifest envelope into manifest JSON string.
-  String _decryptEncryptedManifestEnvelope(String envelopeJson) {
+  /// Decrypt encrypted-manifest envelope into manifest JSON string, on a
+  /// background isolate (AES-GCM and brotli run in pure Dart).
+  Future<String> _decryptEncryptedManifestEnvelope(String envelopeJson) async {
     final keyStr = _getSecret('ENSEMBLE_ENCRYPTION_KEY');
     if (keyStr == null || keyStr.trim().isEmpty) {
       throw ConfigError(
           'Encrypted manifest requested but ENSEMBLE_ENCRYPTION_KEY is missing.');
     }
+    return _runOffUiIsolate(
+      _decryptEnvelopeWithKey,
+      [envelopeJson, keyStr],
+      debugLabel: 'ensemble_cdn_decrypt_manifest',
+    );
+  }
+
+  /// [args] is `[envelopeJson, key]`.
+  static String _decryptEnvelopeWithKey(List<String> args) {
+    final envelopeJson = args[0];
+    final keyStr = args[1];
     final decoded = jsonDecode(envelopeJson);
     if (decoded is! Map) {
       throw ConfigError('Invalid encrypted manifest payload.');
@@ -649,9 +649,7 @@ class CdnDefinitionProvider extends DefinitionProvider {
       if (jsonString == null) return;
 
       final newEtag = fetched['etag'] as String?;
-      final root = _decodeManifestRoot(jsonString);
-
-      _rebuildFromRoot(root);
+      await _rebuildFromJson(jsonString);
       await _refreshTranslationsAtRuntime();
       final savedEtag = newEtag ?? _etag;
       final savedLastUpdatedAt = _lastUpdatedAt;
@@ -710,8 +708,7 @@ class CdnDefinitionProvider extends DefinitionProvider {
     final savedLastUpdatedAt = _lastUpdatedAt;
     _etag = savedEtag;
 
-    final root = _decodeManifestRoot(jsonString);
-    _rebuildFromRoot(root);
+    await _rebuildFromJson(jsonString);
 
     // Save to persistent cache (snapshot etag/timestamp with manifest body)
     await _saveCachedState(
@@ -747,14 +744,14 @@ class CdnDefinitionProvider extends DefinitionProvider {
         return;
       }
 
-      final jsonString = _decodePossiblyBrotli(response);
+      final jsonString = await _decodePossiblyBrotliOffUi(response);
       if (jsonString == null || jsonString.isEmpty) {
         return;
       }
 
       await CdnAssetCache.instance.saveAssetManifest(
         _hasEncryptionKey()
-            ? _decryptEncryptedManifestEnvelope(jsonString)
+            ? await _decryptEncryptedManifestEnvelope(jsonString)
             : jsonString,
       );
     } catch (e) {
@@ -849,14 +846,14 @@ class CdnDefinitionProvider extends DefinitionProvider {
 
     // Decode transport-level brotli first (Content-Encoding: br).
     // This applies to BOTH plain and encrypted-manifest endpoints.
-    final decodedBody = _decodePossiblyBrotli(resp);
+    final decodedBody = await _decodePossiblyBrotliOffUi(resp);
     if (decodedBody == null || decodedBody.isEmpty) return null;
 
     String jsonString = decodedBody;
 
     // If we fetched the encrypted-manifest endpoint successfully, decrypt it.
     if (shouldUseEncrypted && fetchedEncrypted) {
-      jsonString = _decryptEncryptedManifestEnvelope(decodedBody);
+      jsonString = await _decryptEncryptedManifestEnvelope(decodedBody);
     }
     if (jsonString.isEmpty) return null;
 
@@ -866,6 +863,32 @@ class CdnDefinitionProvider extends DefinitionProvider {
       'etag': etag ?? '',
       if (shouldUseEncrypted && fetchedEncrypted) 'envelope': decodedBody,
     };
+  }
+
+  /// [_decodePossiblyBrotli] for large bodies (manifests): decompresses on a
+  /// background isolate.
+  Future<String?> _decodePossiblyBrotliOffUi(http.Response resp) async {
+    if (!_isBrotli(resp)) return resp.body;
+    try {
+      return await _runOffUiIsolate(
+        _brotliToString,
+        resp.bodyBytes,
+        debugLabel: 'ensemble_cdn_brotli',
+      );
+    } catch (_) {
+      return resp.body;
+    }
+  }
+
+  static String _brotliToString(Uint8List bytes) =>
+      utf8.decode(brotliDecode(bytes));
+
+  static bool _isBrotli(http.Response resp) {
+    final enc = (resp.headers['content-encoding'] ??
+            resp.headers['Content-Encoding'] ??
+            '')
+        .toLowerCase();
+    return enc.contains('br') || enc.contains('brotli');
   }
 
   String? _decodePossiblyBrotli(http.Response resp) {
@@ -888,52 +911,96 @@ class CdnDefinitionProvider extends DefinitionProvider {
   // Rebuild pipeline
   // --------------------------------------------------------
 
+  /// Parses [root] and applies it, all on the calling isolate. Used by the
+  /// testing hooks, which pass an already-decoded map.
   void _rebuildFromRoot(Map<String, dynamic> root) {
-    // reset caches/state
-    _artifactCache.clear();
-    _screenNameMappings.clear();
-    _homeMapping = null;
-    _themeMapping = null;
-    _defaultLocale = null;
+    _applyParsedManifest(_parseManifestRoot(root));
+  }
+
+  /// Decodes and parses a manifest JSON string on a background isolate, then
+  /// applies it here. Decoding the manifest and parsing every screen, widget,
+  /// action and translation as YAML is the costly part of startup; on the UI
+  /// isolate it drops frames on slower devices.
+  Future<void> _rebuildFromJson(String jsonString) async {
+    _applyParsedManifest(await _runOffUiIsolate(
+      _parseManifestJson,
+      jsonString,
+      debugLabel: 'ensemble_cdn_parse_manifest',
+    ));
+  }
+
+  /// Runs [callback] with [message] on a background isolate (inline on the
+  /// web, which has no isolates). Errors thrown by [callback] come back as
+  /// themselves, so callers handle them as before.
+  static Future<R> _runOffUiIsolate<M, R>(
+    FutureOr<R> Function(M) callback,
+    M message, {
+    required String debugLabel,
+  }) =>
+      compute(callback, message, debugLabel: debugLabel);
+
+  static _ParsedManifest _parseManifestJson(String jsonString) =>
+      _parseManifestRoot(_decodeManifestRoot(jsonString));
+
+  void _applyParsedManifest(_ParsedManifest parsed) {
+    _artifactCache
+      ..clear()
+      ..addAll(parsed.artifactCache);
+    _screenNameMappings
+      ..clear()
+      ..addAll(parsed.screenNameMappings);
+    _homeMapping = parsed.homeMapping;
+    _themeMapping = parsed.themeMapping;
+    _defaultLocale = parsed.defaultLocale;
+    _applySecrets(parsed.secrets);
+
     _appConfig = null;
-    _applySecretsFromRoot(root);
-
-    final artifacts = _asMap(root['artifacts']);
-    if (artifacts == null) return;
-
-    // 1) config
-    final configMap = _asMap(artifacts['config']);
-    final String? baseUrl = configMap?['baseUrl']?.toString();
-    bool? useBrowserUrl;
-    if (configMap != null && configMap.containsKey('useBrowserUrl')) {
-      final v = configMap['useBrowserUrl'];
-      useBrowserUrl = v is bool ? v : v.toString().toLowerCase() == 'true';
-    }
-
-    Map<String, dynamic> envVars = Map<String, dynamic>.from(
-        _asMap(configMap?['envVariables']) ?? const {});
-
-    // 2) core artifacts
-    _parseScreens(artifacts['screens']);
-    _parseTheme(artifacts['theme']);
-    _parseResources(
-        artifacts['widgets'], artifacts['scripts'], artifacts['actions']);
-    _parseTranslations(artifacts['translations']);
-
-    // 3) finalize AppConfig
-    if (envVars.isNotEmpty || baseUrl != null || useBrowserUrl != null) {
+    if (parsed.envVars.isNotEmpty ||
+        parsed.baseUrl != null ||
+        parsed.useBrowserUrl != null) {
       _appConfig = UserAppConfig(
-        baseUrl: baseUrl,
-        useBrowserUrl: useBrowserUrl,
-        envVariables: envVars,
+        baseUrl: parsed.baseUrl,
+        useBrowserUrl: parsed.useBrowserUrl,
+        envVariables: parsed.envVars,
       );
     }
   }
 
   // --------------------------------------------------------
-  // Parsers
+  // Parsers (pure: they run on a background isolate)
   // --------------------------------------------------------
-  void _parseScreens(dynamic screensRaw) {
+
+  static _ParsedManifest _parseManifestRoot(Map<String, dynamic> root) {
+    final parsed = _ParsedManifest();
+    final artifacts = _asMap(root['artifacts']);
+    if (artifacts == null) return parsed;
+
+    // Per requirement: artifacts.secrets is a flat key/value mapping.
+    final rawSecrets = _asMap(artifacts['secrets']);
+    rawSecrets?.forEach((k, v) {
+      parsed.secrets[k.toString()] = v?.toString() ?? '';
+    });
+
+    // 1) config
+    final configMap = _asMap(artifacts['config']);
+    parsed.baseUrl = configMap?['baseUrl']?.toString();
+    if (configMap != null && configMap.containsKey('useBrowserUrl')) {
+      final v = configMap['useBrowserUrl'];
+      parsed.useBrowserUrl =
+          v is bool ? v : v.toString().toLowerCase() == 'true';
+    }
+    parsed.envVars.addAll(_asMap(configMap?['envVariables']) ?? const {});
+
+    // 2) core artifacts
+    _parseScreens(parsed, artifacts['screens']);
+    _parseTheme(parsed, artifacts['theme']);
+    _parseResources(parsed, artifacts['widgets'], artifacts['scripts'],
+        artifacts['actions']);
+    _parseTranslations(parsed, artifacts['translations']);
+    return parsed;
+  }
+
+  static void _parseScreens(_ParsedManifest parsed, dynamic screensRaw) {
     final screens = screensRaw is List ? screensRaw : const [];
     for (final entry in screens) {
       final screen = _asMap(entry);
@@ -945,22 +1012,22 @@ class CdnDefinitionProvider extends DefinitionProvider {
       if (id == null || content == null) continue;
 
       final yaml = _tryLoadYaml(content);
-      _artifactCache[id] = yaml;
-      if (name != null) _screenNameMappings[name] = id;
-      if (isRoot && _homeMapping == null) _homeMapping = id;
+      parsed.artifactCache[id] = yaml;
+      if (name != null) parsed.screenNameMappings[name] = id;
+      if (isRoot && parsed.homeMapping == null) parsed.homeMapping = id;
     }
   }
 
-  void _parseTheme(String themeRaw) {
+  static void _parseTheme(_ParsedManifest parsed, String themeRaw) {
     if (themeRaw.isNotEmpty) {
       final yaml = _tryLoadYaml(themeRaw);
-      _artifactCache["theme"] = yaml;
-      _themeMapping = "theme";
+      parsed.artifactCache["theme"] = yaml;
+      parsed.themeMapping = "theme";
     }
   }
 
-  void _parseResources(
-      dynamic widgetsRaw, dynamic scriptsRaw, dynamic actionsRaw) {
+  static void _parseResources(_ParsedManifest parsed, dynamic widgetsRaw,
+      dynamic scriptsRaw, dynamic actionsRaw) {
     final widgets = <String, dynamic>{};
     final code = <String, dynamic>{};
     final actions = <String, dynamic>{};
@@ -1029,11 +1096,12 @@ class CdnDefinitionProvider extends DefinitionProvider {
     }
     if (resources.isNotEmpty) {
       // Store as plain Map (not YamlMap) to match Ensemble provider behavior
-      _artifactCache[ArtifactType.resources.name] = resources;
+      parsed.artifactCache[ArtifactType.resources.name] = resources;
     }
   }
 
-  void _parseTranslations(dynamic translationsRaw) {
+  static void _parseTranslations(
+      _ParsedManifest parsed, dynamic translationsRaw) {
     if (translationsRaw is! List) return;
 
     for (final item in translationsRaw) {
@@ -1047,11 +1115,12 @@ class CdnDefinitionProvider extends DefinitionProvider {
 
       final yaml = _yamlFromUnknown(t['content']);
       final unwrapped = _unwrapI18nYaml(yaml);
-      if (unwrapped != null)
-        _artifactCache['$_i18nPrefix$langCode'] = unwrapped;
+      if (unwrapped != null) {
+        parsed.artifactCache['$_i18nPrefix$langCode'] = unwrapped;
+      }
 
-      if ((t['defaultLocale'] == true) && _defaultLocale == null) {
-        _defaultLocale = langCode;
+      if ((t['defaultLocale'] == true) && parsed.defaultLocale == null) {
+        parsed.defaultLocale = langCode;
       }
     }
   }
@@ -1149,18 +1218,19 @@ class CdnDefinitionProvider extends DefinitionProvider {
     return headers;
   }
 
-  /// Builds the CDN User-Agent string, e.g.
-  /// `Ensemble/1.2.44 (android; ensemble_live)`.
+  /// Builds the CDN User-Agent with runtime, normalized platform, and host app,
+  /// e.g. `Ensemble/1.2.44 (android; ensemble_live)`.
   @visibleForTesting
   static String cdnUserAgent({
     required String version,
     required String platform,
     String? appName,
   }) {
+    final normalizedPlatform = platform.toLowerCase();
     final trimmedAppName = appName?.trim();
     final suffix = trimmedAppName != null && trimmedAppName.isNotEmpty
-        ? '$platform; $trimmedAppName'
-        : platform;
+        ? '$normalizedPlatform; $trimmedAppName'
+        : normalizedPlatform;
     return 'Ensemble/$version ($suffix)';
   }
 
@@ -1271,6 +1341,14 @@ class CdnDefinitionProvider extends DefinitionProvider {
   int? get lastUpdatedAtForTesting => _lastUpdatedAt;
 
   @visibleForTesting
+  Map<String, dynamic> get artifactCacheForTesting =>
+      Map.unmodifiable(_artifactCache);
+
+  @visibleForTesting
+  Future<String?> decodeManifestBodyForTesting(http.Response resp) =>
+      _decodePossiblyBrotliOffUi(resp);
+
+  @visibleForTesting
   Future<void> saveCachedStateForTesting(
     String manifestJson, {
     required String? etag,
@@ -1305,4 +1383,17 @@ class CdnDefinitionProvider extends DefinitionProvider {
       }
     }
   }
+}
+
+/// A manifest parsed off the UI isolate: plain data, so it can be sent back.
+class _ParsedManifest {
+  final Map<String, dynamic> artifactCache = {};
+  final Map<String, String> screenNameMappings = {};
+  String? homeMapping;
+  String? themeMapping;
+  String? defaultLocale;
+  final Map<String, String> secrets = {};
+  String? baseUrl;
+  bool? useBrowserUrl;
+  final Map<String, dynamic> envVars = {};
 }

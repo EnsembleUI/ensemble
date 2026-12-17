@@ -4,6 +4,7 @@ import 'dart:ui' as ui;
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:ensemble/action/haptic_action.dart';
 import 'package:ensemble/framework/action.dart';
+import 'package:ensemble/framework/cdn_asset_cache.dart';
 import 'package:ensemble/framework/data_context.dart';
 import 'package:ensemble/framework/event.dart';
 import 'package:ensemble/framework/extensions.dart';
@@ -49,6 +50,8 @@ class EnsembleImage extends StatefulWidget
       'blur': () => _controller.blur,
       'filterQuality': () => _controller.filterQuality?.name,
       'placeholderColor': () => _controller.placeholderColor,
+      'fadeInDuration': () => _controller.fadeInDuration?.inMilliseconds,
+      'fadeOutDuration': () => _controller.fadeOutDuration?.inMilliseconds,
       'colorFilter': () =>
           _controller.colorFilter?.toString() ?? 'null',
       'headers': () => _controller.headers,
@@ -80,6 +83,10 @@ class EnsembleImage extends StatefulWidget
       'blur': (value) => _controller.blur = Utils.optionalDouble(value, min: 0),
       'placeholderColor': (value) =>
           _controller.placeholderColor = Utils.getColor(value),
+      'fadeInDuration': (value) =>
+          _controller.fadeInDuration = Utils.getDurationMs(value),
+      'fadeOutDuration': (value) =>
+          _controller.fadeOutDuration = Utils.getDurationMs(value),
       'loadingWidget': (widget) => _controller.loadingWidget = widget,
       'fallback': (widget) => _controller.fallback = widget,
       'onTap': (funcDefinition) => _controller.onTap =
@@ -121,6 +128,12 @@ class ImageController extends BoxController {
   // Gaussian blur sigma in logical pixels.
   double? blur;
 
+  // How long a network image fades in once loaded, and how long its
+  // placeholder fades out. Null keeps CachedNetworkImage's defaults
+  // (500 ms and 1000 ms). 0 shows the image at once.
+  Duration? fadeInDuration;
+  Duration? fadeOutDuration;
+
   // How the image is sampled when drawn at a different size than its decoded
   // size. Null keeps each image type's existing default (low for network
   // images, medium for assets, files and memory images).
@@ -132,6 +145,11 @@ class ImageController extends BoxController {
 }
 
 class ImageState extends EWidgetState<EnsembleImage> {
+  // The CDN asset cache download this image waits for, so the same file isn't
+  // also downloaded over the network. Kept so rebuilds don't restart the wait.
+  String? _cdnAssetName;
+  Future<io.File?>? _cdnAssetDownload;
+
   @override
   Widget buildWidget(BuildContext context) {
     Widget image;
@@ -235,6 +253,30 @@ class ImageState extends EWidgetState<EnsembleImage> {
     return rtn;
   }
 
+  Widget _buildLocalAsset(String assetName, BoxFit? fit) {
+    return Image.asset(Utils.getLocalAssetFullPath(assetName),
+        width: widget._controller.width?.toDouble(),
+        height: widget._controller.height?.toDouble(),
+        cacheWidth: widget._controller.resizedWidth,
+        cacheHeight: widget._controller.resizedHeight,
+        fit: fit,
+        filterQuality: widget._controller.filterQuality ?? FilterQuality.medium,
+        errorBuilder: (context, error, stacktrace) => errorFallback());
+  }
+
+  /// The CDN asset cache download for [assetName], or null if it isn't a CDN
+  /// asset (or the cache is unavailable, e.g. on web).
+  Future<io.File?>? _pendingCdnAsset(String assetName) {
+    if (assetName.isEmpty || !CdnAssetCache.instance.isEligible(assetName)) {
+      return null;
+    }
+    if (_cdnAssetName != assetName) {
+      _cdnAssetName = assetName;
+      _cdnAssetDownload = CdnAssetCache.instance.resolve(assetName);
+    }
+    return _cdnAssetDownload;
+  }
+
   /// Evaluate headers using DataContext
   Map<String, String>? _evaluateHeaders() {
     if (widget._controller.headers == null) {
@@ -322,15 +364,7 @@ class ImageState extends EWidgetState<EnsembleImage> {
       // If the asset is available locally, then use local path
       String assetName = Utils.getAssetName(source);
       if (Utils.isAssetAvailableLocally(assetName)) {
-        return Image.asset(Utils.getLocalAssetFullPath(assetName),
-            width: widget._controller.width?.toDouble(),
-            height: widget._controller.height?.toDouble(),
-            cacheWidth: widget._controller.resizedWidth,
-            cacheHeight: widget._controller.resizedHeight,
-            fit: fit,
-            filterQuality:
-                widget._controller.filterQuality ?? FilterQuality.medium,
-            errorBuilder: (context, error, stacktrace) => errorFallback());
+        return _buildLocalAsset(assetName, fit);
       }
       int? cachedWidth = widget._controller.resizedWidth;
       int? cachedHeight = widget._controller.resizedHeight;
@@ -353,6 +387,10 @@ class ImageState extends EWidgetState<EnsembleImage> {
           memCacheWidth: cachedWidth,
           memCacheHeight: cachedHeight,
           filterQuality: widget._controller.filterQuality ?? FilterQuality.low,
+          fadeInDuration: widget._controller.fadeInDuration ??
+              const Duration(milliseconds: 500),
+          fadeOutDuration: widget._controller.fadeOutDuration ??
+              const Duration(milliseconds: 1000),
           cacheManager: EnsembleImageCacheManager.instanceFor(
             allowRedirect: widget._controller.allowRedirect,
           ),
@@ -362,22 +400,47 @@ class ImageState extends EWidgetState<EnsembleImage> {
         );
       }
 
-      return (!widget.controller.cache)
-          ? FutureBuilder(
-              future: fetch(widget.controller.source),
-              initialData: widget._controller.source,
-              builder: (context, AsyncSnapshot snapshot) {
-                if (snapshot.connectionState == ConnectionState.done) {
-                  if (snapshot.hasData) {
-                    return cacheImage(snapshot.data!);
-                  } else {
-                    return cacheImage(widget.controller.source);
-                  }
+      Widget networkImage() {
+        if (widget.controller.cache) {
+          return cacheImage(widget._controller.source);
+        }
+        return FutureBuilder(
+            future: fetch(widget.controller.source),
+            initialData: widget._controller.source,
+            builder: (context, AsyncSnapshot snapshot) {
+              if (snapshot.connectionState == ConnectionState.done) {
+                if (snapshot.hasData) {
+                  return cacheImage(snapshot.data!);
                 } else {
-                  return _buildLoadingPlaceholder(loadingWidget: loadingWidget);
+                  return cacheImage(widget.controller.source);
                 }
-              })
-          : cacheImage(widget._controller.source);
+              } else {
+                return _buildLoadingPlaceholder(loadingWidget: loadingWidget);
+              }
+            });
+      }
+
+      // A CDN asset that isn't cached yet is being downloaded into the CDN
+      // asset cache (started by isAssetAvailableLocally). Wait for that
+      // download rather than fetching the same file again over the network.
+      final cdnDownload = _pendingCdnAsset(assetName);
+      if (cdnDownload != null) {
+        return FutureBuilder<io.File?>(
+          future: cdnDownload,
+          builder: (context, snapshot) {
+            if (snapshot.connectionState != ConnectionState.done) {
+              return _buildLoadingPlaceholder(loadingWidget: loadingWidget);
+            }
+            if (snapshot.data != null) {
+              return _buildLocalAsset(assetName, fit);
+            }
+            // The CDN download failed: load from the network as before.
+            return networkImage();
+          },
+        );
+      }
+
+      return networkImage();
     } else if (Utils.isMemoryPath(widget._controller.source)) {
       return kIsWeb
           ? Image.network(widget._controller.source,
