@@ -1,5 +1,7 @@
 import 'package:ensemble/framework/action.dart';
+import 'package:ensemble/framework/event.dart';
 import 'package:ensemble/framework/extensions.dart';
+import 'package:ensemble/framework/widget/has_children.dart';
 import 'package:ensemble/framework/widget/widget.dart';
 import 'package:ensemble/layout/templated.dart';
 import 'package:ensemble/model/item_template.dart';
@@ -14,7 +16,7 @@ import 'package:ensemble_ts_interpreter/invokables/invokable.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show CacheExtentStyle;
 
-/// Full-screen paged feed for Reels; vertical unless `direction` says horizontal.
+/// Full-screen feed showing one item at a time; an item can be any widget.
 /// It only owns scrolling and page identity; data, playback and UI stay in YAML.
 // ignore: must_be_immutable
 class ReelsView extends StatefulWidget
@@ -46,9 +48,11 @@ class ReelsView extends StatefulWidget
         'itemKeyField': (value) =>
             _controller.itemKeyField = Utils.optionalString(value),
         'direction': (value) => _controller.direction = Axis.values.from(value),
+        'enableScrollGesture': (value) =>
+            _controller.enableScrollGesture = Utils.optionalBool(value),
         'onItemChange': (action) => _controller.onItemChange =
             EnsembleAction.from(action, initiator: this),
-        'onEndReached': (action) => _controller.onEndReached =
+        'onScrollEnd': (action) => _controller.onScrollEnd =
             EnsembleAction.from(action, initiator: this),
       };
 
@@ -62,7 +66,9 @@ class ReelsView extends StatefulWidget
   @override
   void setProperty(dynamic prop, dynamic val) {
     if (prop == 'currentIndex') {
-      return _setCurrentIndex(val);
+      _setCurrentIndex(val);
+      _controller._state?._onIndexRequested();
+      return;
     }
     super.setProperty(prop, val);
   }
@@ -77,24 +83,27 @@ class ReelsView extends StatefulWidget
   Map<String, Function> methods() => {
         'next': () => _controller.next(),
         'previous': () => _controller.previous(),
-        'animateToIndex': (int index) => _controller.animateToIndex(index),
+        'navigateTo': (num index) => _controller.navigateTo(index.toInt()),
       };
 
   @override
   void initChildren({List<WidgetModel>? children, Map? itemTemplate}) {
+    _controller.children = children;
     _controller.itemTemplate = ItemTemplate.from(itemTemplate);
   }
 }
 
 class ReelsViewController extends BoxController {
+  List<WidgetModel>? children;
   ItemTemplate? itemTemplate;
   EnsembleAction? onItemChange;
-  EnsembleAction? onEndReached;
+  EnsembleAction? onScrollEnd;
   int? prefetchThreshold;
   int? preloadPages;
   PullToRefresh? pullToRefresh;
   String? itemKeyField;
   Axis? direction;
+  bool? enableScrollGesture;
   int currentIndex = 0;
 
   // The last index set from YAML, unlike [currentIndex], which follows swipes.
@@ -104,112 +113,124 @@ class ReelsViewController extends BoxController {
 
   int get itemCount => _state?.itemCount ?? 0;
 
-  void next() => _state?.nextPage();
+  void next() => _state?._step(1);
 
-  void previous() => _state?.previousPage();
+  void previous() => _state?._step(-1);
 
-  void animateToIndex(int index) => _state?.animateToIndex(index);
+  void navigateTo(int index) => _state?._navigateTo(index);
 }
 
-class ReelsViewState extends EWidgetState<ReelsView> with TemplatedWidgetState {
+class ReelsViewState extends EWidgetState<ReelsView>
+    with TemplatedWidgetState, HasChildren<ReelsView> {
   // Starts on the saved item: the first item must not show before it.
   late final PageController _pageController =
       PageController(initialPage: widget._controller.currentIndex);
 
   List<dynamic> _data = const [];
+  List<String> _keys = const [];
   int _settledIndex = 0;
+  // Where a programmatic move is heading; only its final item is reported.
+  int? _targetIndex;
+  // The last item when the end was last checked, to notice a changed list.
+  String? _checkedEnd;
   bool _registered = false;
   bool _restored = false;
-  bool _programmaticScroll = false;
-  bool _endReachedArmed = true;
+  bool _scrollEndArmed = true;
 
-  int get itemCount => _data.length;
+  int get _childCount => widget._controller.children?.length ?? 0;
 
-  @override
-  void initState() {
-    super.initState();
-    widget._controller._state = this;
-  }
+  // Children come before templated items, as in ListView and Carousel.
+  int get itemCount => _childCount + _data.length;
+
+  bool get _canMove => itemCount > 0 && _pageController.hasClients;
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
 
-    if (_registered || widget._controller.itemTemplate == null) return;
+    if (_registered) return;
     _registered = true;
-    registerItemTemplate(context, widget._controller.itemTemplate!,
-        onDataChanged: _onDataChanged);
+    final template = widget._controller.itemTemplate;
+    if (template == null) return _onDataChanged(const []);
+    registerItemTemplate(context, template, onDataChanged: _onDataChanged);
   }
 
   void _onDataChanged(List dataList) {
     if (!mounted) return;
-    // When items before the active one are dropped, stay on the same item:
-    // jump (no animation, no onItemChange) to its new index.
-    final activeKey = _restored && _settledIndex < _data.length
-        ? _itemKey(_settledIndex)
-        : null;
-    final countChanged = dataList.length != _data.length;
+    final shownKey =
+        _restored && _settledIndex < itemCount ? _keys[_settledIndex] : null;
     setState(() {
       _data = dataList;
+      _keys = _buildKeys();
     });
-    if (activeKey != null) {
-      final newIndex = _indexOfKey(activeKey);
-      if (newIndex != null && newIndex != _settledIndex) {
-        _settledIndex = newIndex;
-        widget._controller.currentIndex = newIndex;
-        if (_pageController.hasClients) _pageController.jumpToPage(newIndex);
-      }
+    if (itemCount == 0) {
+      // Whatever comes next is a new list: start it like the first one.
+      _restored = false;
+      widget._controller.currentIndex = widget._controller._requestedIndex ?? 0;
     }
-    _endReachedArmed = true;
+    final newIndex = shownKey == null ? null : _indexOfKey(shownKey);
+    // Items before the shown one were added or removed: stay on that item.
+    if (newIndex != null && newIndex != _settledIndex) {
+      _moveSilently(newIndex);
+    }
+    _scrollEndArmed = true;
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      _restorePosition();
-      // For a list too short to swipe; an unchanged size means nothing is left.
-      if (mounted && countChanged) _checkEndReached(_settledIndex);
+      if (!mounted) return;
+      if (_targetIndex == null) _restorePosition();
+      // The shown item was removed and another one took its place.
+      if (shownKey != null && newIndex == null && _settledIndex < itemCount) {
+        _executeOnItemChange();
+      }
+      _checkNewEnd();
     });
   }
 
+  void _moveSilently(int index) {
+    _settledIndex = index;
+    widget._controller.currentIndex = index;
+    // Set while jumping: a page added just now is still reported as the old last.
+    _targetIndex = index;
+    if (_pageController.hasClients) _pageController.jumpToPage(index);
+    _targetIndex = null;
+  }
+
+  // After the frame, so a list changed together with the index comes first.
+  void _onIndexRequested() => WidgetsBinding.instance
+    ..addPostFrameCallback((_) => _restorePosition())
+    ..ensureVisualUpdate();
+
   void _restorePosition() {
-    if (!mounted || _data.isEmpty || !_pageController.hasClients) return;
-
-    final target = widget._controller.currentIndex.clamp(0, _data.length - 1);
+    if (!mounted || !_canMove) return;
+    final index = widget._controller.currentIndex.clamp(0, itemCount - 1);
     if (!_restored) {
-      _pageController.jumpToPage(target);
-      if (target != _settledIndex) _onPageChanged(target);
       _restored = true;
-      if (widget._controller.currentIndex != target) {
-        widget._controller.currentIndex = target;
-      }
-      return;
-    }
-
-    if (target != _settledIndex && !_programmaticScroll) {
-      _animateTo(target);
+      _moveSilently(index);
+    } else if (_targetIndex == null &&
+        _pageController.position.isScrollingNotifier.value) {
+      // A swipe wins: the request may be an earlier onItemChange coming back.
+      widget._controller.currentIndex = _settledIndex;
+    } else {
+      _navigateTo(index);
     }
   }
 
   @override
   Widget buildWidget(BuildContext context) {
     widget._controller._state = this;
-    final template = widget._controller.itemTemplate;
-    if (template == null) return const SizedBox.shrink();
-
-    // Keeps this many pages built on each side of the active one.
-    final preloadPages = widget._controller.preloadPages ?? 0;
     final pullToRefresh = widget._controller.pullToRefresh;
     final Widget pages = _Pages(
       controller: _pageController,
       direction: widget._controller.direction ?? Axis.vertical,
-      preloadPages: preloadPages,
+      // Keeps this many pages built on each side of the active one.
+      preloadPages: widget._controller.preloadPages ?? 0,
+      enableScrollGesture: widget._controller.enableScrollGesture ?? true,
       onPageChanged: _onPageChanged,
       delegate: SliverChildBuilderDelegate(
-        (context, index) {
-          final item = buildWidgetForIndex(context, _data, template, index);
-          return KeyedSubtree(
-            key: ValueKey(_itemKey(index)),
-            child: item ?? const SizedBox.shrink(),
-          );
-        },
-        childCount: _data.length,
+        (context, index) => KeyedSubtree(
+          key: ValueKey(_keys[index]),
+          child: _buildItem(context, index) ?? const SizedBox.shrink(),
+        ),
+        childCount: itemCount,
         // Pages keep their state (and players) when items before them are dropped.
         findChildIndexCallback: (key) =>
             key is ValueKey<String> ? _indexOfKey(key.value) : null,
@@ -217,7 +238,6 @@ class ReelsViewState extends EWidgetState<ReelsView> with TemplatedWidgetState {
     );
     return BoxWrapper(
       boxController: widget._controller,
-      // Pulling down past the first page runs onPullToRefresh, as in ListView.
       widget: pullToRefresh == null
           ? pages
           : PullToRefreshContainer(
@@ -225,76 +245,77 @@ class ReelsViewState extends EWidgetState<ReelsView> with TemplatedWidgetState {
     );
   }
 
-  String _itemKey(int index) {
+  // An item without its own unique value is known by its position.
+  Widget? _buildItem(BuildContext context, int index) => index < _childCount
+      ? buildChild(widget._controller.children![index])
+      : buildWidgetForIndex(context, _data, widget._controller.itemTemplate!,
+          index - _childCount);
+
+  List<String> _buildKeys() {
     final field = widget._controller.itemKeyField;
-    if (field != null && index < _data.length) {
-      final item = _data[index];
-      if (item is Map && item[field] != null) return item[field].toString();
-    }
-    return 'index:$index';
+    final used = <String>{};
+    return List.generate(itemCount, (index) {
+      if (index < _childCount) return 'child:$index';
+      final item = _data[index - _childCount];
+      final key = item is Map ? item[field]?.toString() : null;
+      return key != null && used.add(key) ? key : 'index:$index';
+    });
   }
 
   int? _indexOfKey(String key) {
-    for (var i = 0; i < _data.length; i++) {
-      if (_itemKey(i) == key) return i;
-    }
-    return null;
+    final index = _keys.indexOf(key);
+    return index < 0 ? null : index;
   }
 
   void _onPageChanged(int index) {
-    if (index == _settledIndex && _restored) return;
+    if (_targetIndex != null || index == _settledIndex) return;
     _settledIndex = index;
-    _restored = true;
-    if (widget._controller.currentIndex != index) {
-      widget._controller.currentIndex = index;
-    }
-    _executeOnItemChange(index);
-    _checkEndReached(index);
+    widget._controller.currentIndex = index;
+    _executeOnItemChange();
+    _checkScrollEnd();
   }
 
-  void _executeOnItemChange(int index) {
+  void _executeOnItemChange() {
     final action = widget._controller.onItemChange;
     if (action == null) return;
-    ScreenController().executeAction(context, action);
+    ScreenController().executeAction(context, action,
+        event: EnsembleEvent(widget, data: {'index': _settledIndex}));
   }
 
-  void _checkEndReached(int index) {
-    final action = widget._controller.onEndReached;
-    if (action == null || _data.isEmpty) return;
+  // For a list too short to swipe; the same last item means nothing was added.
+  void _checkNewEnd() {
+    final end = itemCount == 0 ? null : _keys.last;
+    if (end == _checkedEnd) return;
+    _checkedEnd = end;
+    _checkScrollEnd();
+  }
+
+  void _checkScrollEnd() {
+    final action = widget._controller.onScrollEnd;
+    if (action == null || itemCount == 0) return;
 
     // prefetchThreshold is the number of items remaining, including the
     // current item. threshold: 3 fires at itemCount - 3.
     final threshold = widget._controller.prefetchThreshold ?? 2;
-    final remaining = _data.length - index;
+    final remaining = itemCount - _settledIndex;
     if (remaining > threshold) {
-      _endReachedArmed = true;
+      _scrollEndArmed = true;
       return;
     }
-    if (!_endReachedArmed) return;
+    if (!_scrollEndArmed) return;
 
-    _endReachedArmed = false;
+    _scrollEndArmed = false;
     ScreenController().executeAction(context, action);
   }
 
-  void nextPage() {
-    if (_data.isEmpty || !_pageController.hasClients) return;
-    _animateTo((_settledIndex + 1).clamp(0, _data.length - 1));
-  }
+  void _step(int by) => _navigateTo((_targetIndex ?? _settledIndex) + by);
 
-  void previousPage() {
-    if (_data.isEmpty || !_pageController.hasClients) return;
-    _animateTo((_settledIndex - 1).clamp(0, _data.length - 1));
-  }
+  void _navigateTo(int requested) {
+    if (!_canMove) return;
+    final index = requested.clamp(0, itemCount - 1);
+    if (index == (_targetIndex ?? _settledIndex)) return;
 
-  void animateToIndex(int index) {
-    if (_data.isEmpty || !_pageController.hasClients) return;
-    _animateTo(index.clamp(0, _data.length - 1));
-  }
-
-  void _animateTo(int index) {
-    if (index == _settledIndex || !_pageController.hasClients) return;
-
-    _programmaticScroll = true;
+    _targetIndex = index;
     _pageController
         .animateToPage(
       index,
@@ -302,26 +323,28 @@ class ReelsViewState extends EWidgetState<ReelsView> with TemplatedWidgetState {
       curve: Curves.easeOut,
     )
         .whenComplete(() {
-      _programmaticScroll = false;
-      if (mounted) _onPageChanged(index);
+      if (!mounted || _targetIndex != index) return;
+      _targetIndex = null;
+      // A finger can stop the animation early, so ask where it ended.
+      _onPageChanged(_pageController.page!.round());
     });
   }
 
   @override
   void didUpdateWidget(covariant ReelsView oldWidget) {
     super.didUpdateWidget(oldWidget);
+    // A rebuild from YAML can bring other children: treat it like a list change.
+    if (!identical(
+        widget._controller.children, oldWidget._controller.children)) {
+      _onDataChanged(_data);
+    }
     // The controller is new: stay on the page unless YAML asks for another.
     if (widget._controller._requestedIndex ==
         oldWidget._controller._requestedIndex) {
       widget._controller.currentIndex = oldWidget._controller.currentIndex;
     }
 
-    if (!_restored || _programmaticScroll) return;
-    if (widget._controller.currentIndex != _settledIndex) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) _restorePosition();
-      });
-    }
+    if (widget._controller.currentIndex != _settledIndex) _onIndexRequested();
   }
 
   @override
@@ -339,6 +362,7 @@ class _Pages extends StatelessWidget {
     required this.controller,
     required this.direction,
     required this.preloadPages,
+    required this.enableScrollGesture,
     required this.onPageChanged,
     required this.delegate,
   });
@@ -346,25 +370,33 @@ class _Pages extends StatelessWidget {
   final PageController controller;
   final Axis direction;
   final int preloadPages;
+  final bool enableScrollGesture;
   final ValueChanged<int> onPageChanged;
   final SliverChildDelegate delegate;
 
   @override
   Widget build(BuildContext context) {
+    final physics = _PagesPhysics(allowImplicitScrolling: preloadPages > 0);
     final axisDirection = getAxisDirectionFromAxisReverseAndDirectionality(
         context, direction, false);
-    return NotificationListener<ScrollUpdateNotification>(
+    return NotificationListener<ScrollNotification>(
       onNotification: (notification) {
         final metrics = notification.metrics;
-        if (notification.depth == 0 && metrics is PageMetrics) {
+        if (notification is ScrollUpdateNotification &&
+            notification.depth == 0 &&
+            metrics is PageMetrics) {
           onPageChanged(metrics.page!.round());
         }
-        return false;
+        // Pull to refresh comes from the top, so it must not see sideways swipes.
+        return direction == Axis.horizontal;
       },
       child: Scrollable(
         axisDirection: axisDirection,
         controller: controller,
-        physics: _PagesPhysics(allowImplicitScrolling: preloadPages > 0),
+        // Keeps the page snapping, so locking mid-swipe still ends on a page.
+        physics: enableScrollGesture
+            ? physics
+            : NeverScrollableScrollPhysics(parent: physics),
         scrollBehavior:
             ScrollConfiguration.of(context).copyWith(scrollbars: false),
         viewportBuilder: (context, position) => Viewport(

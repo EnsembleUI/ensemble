@@ -3513,13 +3513,18 @@
       "type": "object",
       "allOf": [
         {
-          "required": [
-            "item-template"
-          ],
           "properties": {
             "id": {
               "type": "string",
               "description": "A unique identifier for this widget"
+            },
+            "children": {
+              "$ref": "#/$defs/Widgets",
+              "description": "Fixed items, shown before the item-template's items"
+            },
+            "enableScrollGesture": {
+              "type": "boolean",
+              "description": "Whether the user can swipe. Methods and currentIndex still work when false. Default (true)"
             },
             "direction": {
               "type": "string",
@@ -3537,18 +3542,18 @@
             "prefetchThreshold": {
               "type": "integer",
               "minimum": 0,
-              "description": "Dispatch onEndReached when this many items are left, including the current one. Default (2)"
+              "description": "Dispatch onScrollEnd when this many items are left, including the current one. Default (2)"
             },
             "itemKeyField": {
               "type": "string",
-              "description": "The item's field with a unique value. It keeps the current item and its state in place when items before it are removed."
+              "description": "The item's field with a unique value. It keeps the shown item and its state in place when the list changes, and is needed to notice when that item is removed."
             },
             "onItemChange": {
-              "description": "Dispatch when another item is shown. Get its index with 'currentIndex'.",
+              "description": "Dispatch when another item is shown, with its index as event.data.index. Not for the item shown first.",
               "$ref": "#/$defs/Action-payload"
             },
-            "onEndReached": {
-              "description": "Dispatch near the end of the list, to load more items",
+            "onScrollEnd": {
+              "description": "Dispatch near the end of the list, to load more items. It dispatches again when the last item changes or the user returns to the end.",
               "$ref": "#/$defs/Action-payload"
             },
             "pullToRefresh": {
@@ -3556,7 +3561,7 @@
               "required": [
                 "onPullToRefresh"
               ],
-              "description": "Refresh when pulling past the first item",
+              "description": "Refresh when pulling past the first item. Only for the vertical direction.",
               "properties": {
                 "onPullToRefresh": {
                   "$ref": "#/$defs/Action-payload"
@@ -3588,7 +3593,7 @@
                   "properties": {
                     "currentIndex": {
                       "type": "integer",
-                      "description": "The item to show first. Use the animateToIndex() method to move to another item afterwards. Default (0)"
+                      "description": "The item to show. Changing it moves there. Default (0)"
                     }
                   }
                 }

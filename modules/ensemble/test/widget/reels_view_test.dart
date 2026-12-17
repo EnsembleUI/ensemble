@@ -3,17 +3,20 @@ import 'package:ensemble/framework/bindings.dart';
 import 'package:ensemble/framework/data_context.dart';
 import 'package:ensemble/framework/scope.dart';
 import 'package:ensemble/framework/view/data_scope_widget.dart';
+import 'package:ensemble/framework/widget/view_util.dart';
 import 'package:ensemble/model/item_template.dart';
 import 'package:ensemble/model/pull_to_refresh.dart';
 import 'package:ensemble/widget/reels_view.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mockito/mockito.dart';
+import 'package:yaml/yaml.dart';
 
 class _MockBuildContext extends Mock implements BuildContext {}
 
 class _RecordingAction extends EnsembleAction {
   int calls = 0;
+  dynamic data;
 
   @override
   Future<dynamic> execute(
@@ -21,6 +24,7 @@ class _RecordingAction extends EnsembleAction {
     ScopeManager scopeManager,
   ) async {
     calls++;
+    data = scopeManager.dataContext.eval(r'${event.data}');
     return null;
   }
 }
@@ -110,14 +114,14 @@ void main() {
     expect(find.text('Item 0'), findsOneWidget);
   });
 
-  testWidgets('onItemChange and onEndReached fire with duplicate protection', (
+  testWidgets('onItemChange and onScrollEnd fire with duplicate protection', (
     tester,
   ) async {
     final view = _buildView();
     final changes = _RecordingAction();
-    final endReached = _RecordingAction();
+    final scrollEnd = _RecordingAction();
     view.controller.onItemChange = changes;
-    view.controller.onEndReached = endReached;
+    view.controller.onScrollEnd = scrollEnd;
     view.controller.prefetchThreshold = 2;
 
     await tester.pumpWidget(
@@ -125,29 +129,29 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    view.controller.animateToIndex(28);
+    view.controller.navigateTo(28);
     await tester.pumpAndSettle();
     expect(changes.calls, greaterThan(0));
-    expect(endReached.calls, 1);
+    expect(scrollEnd.calls, 1);
 
-    view.controller.animateToIndex(29);
+    view.controller.navigateTo(29);
     await tester.pumpAndSettle();
-    expect(endReached.calls, 1);
+    expect(scrollEnd.calls, 1);
 
     // Moving away from the threshold re-arms the event.
-    view.controller.animateToIndex(25);
+    view.controller.navigateTo(25);
     await tester.pumpAndSettle();
-    view.controller.animateToIndex(28);
+    view.controller.navigateTo(28);
     await tester.pumpAndSettle();
-    expect(endReached.calls, 2);
+    expect(scrollEnd.calls, 2);
   });
 
-  testWidgets('onEndReached uses the configured prefetch threshold', (
+  testWidgets('onScrollEnd uses the configured prefetch threshold', (
     tester,
   ) async {
     final view = _buildView();
-    final endReached = _RecordingAction();
-    view.controller.onEndReached = endReached;
+    final scrollEnd = _RecordingAction();
+    view.controller.onScrollEnd = scrollEnd;
     view.controller.prefetchThreshold = 4;
 
     await tester.pumpWidget(
@@ -155,21 +159,21 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    view.controller.animateToIndex(24); // 6 items remain
+    view.controller.navigateTo(24); // 6 items remain
     await tester.pumpAndSettle();
-    expect(endReached.calls, 0);
+    expect(scrollEnd.calls, 0);
 
-    view.controller.animateToIndex(25); // 5 remain
+    view.controller.navigateTo(25); // 5 remain
     await tester.pumpAndSettle();
-    expect(endReached.calls, 0);
+    expect(scrollEnd.calls, 0);
 
-    view.controller.animateToIndex(26); // 4 remain -> fires
+    view.controller.navigateTo(26); // 4 remain -> fires
     await tester.pumpAndSettle();
-    expect(endReached.calls, 1);
+    expect(scrollEnd.calls, 1);
 
-    view.controller.animateToIndex(27); // still inside the threshold
+    view.controller.navigateTo(27); // still inside the threshold
     await tester.pumpAndSettle();
-    expect(endReached.calls, 1);
+    expect(scrollEnd.calls, 1);
   });
 
   testWidgets('appending items preserves the active page', (tester) async {
@@ -308,7 +312,7 @@ void main() {
     }
     expect(item(4), findsNothing);
 
-    view.controller.animateToIndex(5);
+    view.controller.navigateTo(5);
     await tester.pumpAndSettle();
     expect(item(1), findsNothing);
     for (var i = 2; i <= 8; i++) {
@@ -422,7 +426,7 @@ void main() {
       return view;
     }
 
-    (await rebuild()).controller.animateToIndex(3);
+    (await rebuild()).controller.navigateTo(3);
     await tester.pumpAndSettle();
 
     expect((await rebuild()).controller.currentIndex, 3);
@@ -432,49 +436,371 @@ void main() {
     expect(find.text('Item 6'), findsOneWidget);
   });
 
-  testWidgets('a list too short to swipe asks for more until it stops growing',
-      (tester) async {
-    final buildContext = _MockBuildContext();
-    final scope =
-        ScopeManager(DataContext(buildContext: buildContext), PageData());
-    void setItems(int count) {
-      final items =
-          List.generate(count, (i) => {'id': 'item$i', 'label': 'Item $i'});
+  group('a bound list', () {
+    late ScopeManager scope;
+    late ReelsView view;
+    late _RecordingAction changes, scrollEnd;
+
+    void setItems(Iterable<String> ids) {
+      final items = [
+        for (final id in ids) {'id': id}
+      ];
       scope.dataContext.addDataContextById('items', items);
       scope.dispatch(ModelChangeEvent(SimpleBindingSource('items'), items,
           bindingScope: scope));
     }
 
-    setItems(1);
-    final view = ReelsView();
-    final endReached = _RecordingAction();
-    view.controller.onEndReached = endReached;
-    view.controller.itemTemplate = ItemTemplate(
-        r'${items}',
-        'item',
-        {
-          'Text': {'text': r'${item.label}'},
+    Future<void> show(WidgetTester tester, Iterable<String> ids,
+        {int? currentIndex}) async {
+      scope = ScopeManager(
+          DataContext(buildContext: _MockBuildContext()), PageData());
+      setItems(ids);
+      view = ReelsView();
+      if (currentIndex != null) view.setProperty('currentIndex', currentIndex);
+      view.controller
+        ..itemKeyField = 'id'
+        ..onItemChange = changes = _RecordingAction()
+        ..onScrollEnd = scrollEnd = _RecordingAction()
+        ..itemTemplate = ItemTemplate(
+            r'${items}',
+            'item',
+            {
+              'Text': {'text': r'${item.id}'},
+            },
+            indexId: 'index');
+      await tester.pumpWidget(
+        MaterialApp(
+            home: Scaffold(
+                body: DataScopeWidget(scopeManager: scope, child: view))),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('too short to swipe asks for more until nothing is added',
+        (tester) async {
+      await show(tester, ['a']);
+      expect(scrollEnd.calls, 1);
+      setItems(['a']);
+      await tester.pumpAndSettle();
+      expect(scrollEnd.calls, 1, reason: 'nothing new came');
+      setItems(['b']);
+      await tester.pumpAndSettle();
+      expect(scrollEnd.calls, 2, reason: 'same size, but a new item');
+      setItems(['b', 'c', 'd', 'e']);
+      await tester.pumpAndSettle();
+      expect(scrollEnd.calls, 2, reason: 'enough to swipe through');
+    });
+
+    testWidgets('stays on the shown item when others come or go',
+        (tester) async {
+      await show(tester, ['a', 'b', 'c', 'd']);
+      view.controller.navigateTo(2);
+      await tester.pumpAndSettle();
+      changes.calls = 0;
+      setItems(['c', 'd', 'e']);
+      await tester.pumpAndSettle();
+      expect(find.text('c'), findsOneWidget);
+      setItems(['x', 'y', 'c', 'd', 'e']);
+      await tester.pumpAndSettle();
+      expect(find.text('c'), findsOneWidget);
+      expect(view.controller.currentIndex, 2);
+      expect(changes.calls, 0);
+    });
+
+    testWidgets('reports the item that replaces a removed one', (tester) async {
+      await show(tester, ['a', 'b', 'c']);
+      view.controller.navigateTo(1);
+      await tester.pumpAndSettle();
+      changes.calls = 0;
+      setItems(['a', 'c']);
+      await tester.pumpAndSettle();
+      expect(find.text('c'), findsOneWidget);
+      expect([changes.calls, changes.data['index']], [1, 1]);
+
+      setItems(['a']);
+      await tester.pumpAndSettle();
+      expect(find.text('a'), findsOneWidget);
+      expect([changes.calls, changes.data['index']], [2, 0]);
+    });
+
+    testWidgets('stays on the last item when one is added before it',
+        (tester) async {
+      await show(tester, ['a', 'b', 'c'], currentIndex: 2);
+      setItems(['z', 'a', 'b', 'c']);
+      await tester.pumpAndSettle();
+      expect(find.text('c'), findsOneWidget);
+      expect(view.controller.currentIndex, 3);
+      expect(changes.calls, 0);
+    });
+
+    testWidgets('new items do not undo a move in progress', (tester) async {
+      await show(tester, ['a', 'b', 'c', 'd']);
+      view.controller.next();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 80));
+      setItems(['a', 'b', 'c', 'd', 'e']);
+      await tester.pumpAndSettle();
+      expect(view.controller.currentIndex, 1);
+      expect(changes.calls, 1);
+    });
+
+    testWidgets('survives repeated ids', (tester) async {
+      await show(tester, ['a', 'b', 'a', 'c']);
+      view.controller.navigateTo(3);
+      await tester.pumpAndSettle();
+      setItems(['z', 'a', 'b', 'a', 'c']);
+      await tester.pumpAndSettle();
+      expect(find.text('c'), findsOneWidget);
+      expect(view.controller.currentIndex, 4);
+    });
+
+    testWidgets('starts over after it was empty', (tester) async {
+      await show(tester, ['a', 'b', 'c']);
+      view.controller.navigateTo(2);
+      await tester.pumpAndSettle();
+      setItems([]);
+      await tester.pumpAndSettle();
+      setItems(['d', 'e', 'f']);
+      await tester.pumpAndSettle();
+      expect(find.text('d'), findsOneWidget);
+      expect(view.controller.currentIndex, 0);
+    });
+
+    testWidgets('still updates after the widget was rebuilt', (tester) async {
+      await show(tester, ['a', 'b', 'c']);
+      final old = view;
+      view = ReelsView()
+        ..controller.itemKeyField = 'id'
+        ..controller.itemTemplate = old.controller.itemTemplate;
+      await tester.pumpWidget(
+        MaterialApp(
+            home: Scaffold(
+                body: DataScopeWidget(scopeManager: scope, child: view))),
+      );
+      setItems(['a', 'b', 'c', 'd']);
+      await tester.pumpAndSettle();
+      expect(view.controller.itemCount, 4);
+    });
+
+    testWidgets(
+        'a saved index beyond the end shows the last item, without an event',
+        (tester) async {
+      await show(tester, ['a', 'b', 'c'], currentIndex: 9);
+      expect(find.text('c'), findsOneWidget);
+      expect(view.controller.currentIndex, 2);
+      expect(changes.calls, 0);
+    });
+  });
+
+  group('moving', () {
+    late ReelsView view;
+    late _RecordingAction changes;
+
+    Future<void> show(WidgetTester tester) async {
+      view = _buildView();
+      view.controller.onItemChange = changes = _RecordingAction();
+      await tester.pumpWidget(
+        _TestUtils.wrapWithScope(
+            SizedBox(width: 300, height: 400, child: view)),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    final moves = <String, void Function()>{
+      'navigateTo': () => view.methods()['navigateTo']!(6),
+      'navigateTo a calculated number': () =>
+          view.methods()['navigateTo']!(13 / 2),
+      'currentIndex': () => view.setProperty('currentIndex', 6),
+    };
+    for (final move in moves.entries) {
+      testWidgets('${move.key} shows the item and reports it once',
+          (tester) async {
+        await show(tester);
+        move.value();
+        await tester.pumpAndSettle();
+        expect(find.text('Item 6'), findsOneWidget);
+        expect(view.controller.currentIndex, 6);
+        expect([changes.calls, changes.data['index']], [1, 6]);
+      });
+    }
+
+    testWidgets('next twice in a row moves two items', (tester) async {
+      await show(tester);
+      view.controller.next();
+      view.controller.next();
+      await tester.pumpAndSettle();
+      expect(view.controller.currentIndex, 2);
+    });
+
+    testWidgets('a finger that stops the animation reports where it ended',
+        (tester) async {
+      await show(tester);
+      view.controller.navigateTo(10);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 30));
+      final finger = await tester.startGesture(const Offset(150, 200));
+      await tester.pump();
+      await finger.up();
+      await tester.pumpAndSettle();
+      expect(view.controller.currentIndex, inExclusiveRange(0, 10));
+      expect(find.text('Item ${view.controller.currentIndex}'), findsOneWidget);
+    });
+
+    testWidgets('a late currentIndex does not undo a swipe', (tester) async {
+      await show(tester);
+      final finger = await tester.startGesture(const Offset(150, 350));
+      await finger.moveBy(const Offset(0, -150));
+      await finger.moveBy(const Offset(0, -150));
+      await tester.pump();
+      view.setProperty('currentIndex', 0);
+      await tester.pump();
+      await finger.up();
+      await tester.pumpAndSettle();
+      expect(find.text('Item 1'), findsOneWidget);
+      expect(view.controller.currentIndex, 1);
+    });
+
+    testWidgets('enableScrollGesture: false locks swiping, not the methods',
+        (tester) async {
+      await show(tester);
+      view.setProperty('enableScrollGesture', false);
+      await tester.pump();
+      await tester.fling(find.byType(Scrollable), const Offset(0, -350), 1000);
+      await tester.pumpAndSettle();
+      expect(find.text('Item 0'), findsOneWidget);
+      view.controller.next();
+      await tester.pumpAndSettle();
+      expect(find.text('Item 1'), findsOneWidget);
+    });
+
+    testWidgets('locking during a swipe still ends on an item', (tester) async {
+      await show(tester);
+      final finger = await tester.startGesture(const Offset(150, 350));
+      await finger.moveBy(const Offset(0, -80));
+      await finger.moveBy(const Offset(0, -80));
+      await tester.pump();
+      view.setProperty('enableScrollGesture', false);
+      await tester.pump();
+      await finger.up();
+      await tester.pumpAndSettle();
+      expect(
+          tester.getTopLeft(
+              find.byKey(ValueKey('item${view.controller.currentIndex}'))),
+          Offset.zero);
+    });
+  });
+
+  testWidgets('turning the phone keeps the state of every built item',
+      (tester) async {
+    final view = _buildView(preloadPages: 1);
+    view.controller.pullToRefresh = PullToRefresh(_RecordingAction());
+    await tester.pumpWidget(_TestUtils.wrapWithScope(view));
+    await tester.pumpAndSettle();
+    Element item(int i) =>
+        tester.element(find.byKey(ValueKey('item$i'), skipOffstage: false));
+    final before = [item(0), item(1)];
+    view.setProperty('direction', 'horizontal');
+    await tester.pumpAndSettle();
+    expect([item(0), item(1)], before);
+  });
+
+  testWidgets('a ReelsView from YAML', (tester) async {
+    final model = ViewUtil.buildModel(loadYaml('''
+ReelsView:
+  enableScrollGesture: false
+  styles:
+    currentIndex: 1
+  item-template:
+    data: \${items}
+    name: item
+    template:
+      Text:
+        text: \${item}
+'''), {});
+    await tester.pumpWidget(_TestUtils.wrapWithScope(Builder(
+      builder: (context) {
+        final scope = DataScopeWidget.getScope(context)!;
+        scope.dataContext.addDataContextById('items', ['One', 'Two', 'Three']);
+        return scope.buildWidget(model);
+      },
+    )));
+    await tester.pumpAndSettle();
+    expect(find.text('Two'), findsOneWidget);
+    await tester.fling(find.byType(Scrollable), const Offset(0, -350), 1000);
+    await tester.pumpAndSettle();
+    expect(find.text('Two'), findsOneWidget);
+  });
+
+  group('children', () {
+    Future<ReelsView> showYaml(WidgetTester tester, String yaml) async {
+      final model = ViewUtil.buildModel(loadYaml(yaml), {});
+      await tester.pumpWidget(_TestUtils.wrapWithScope(Builder(
+        builder: (context) {
+          final scope = DataScopeWidget.getScope(context)!;
+          scope.dataContext.addDataContextById('items', ['b', 'c']);
+          return scope.buildWidget(model);
         },
-        indexId: 'index');
-    await tester.pumpWidget(
-      MaterialApp(
-          home: Scaffold(
-              body: DataScopeWidget(scopeManager: scope, child: view))),
-    );
-    await tester.pumpAndSettle();
-    expect(endReached.calls, 1);
+      )));
+      await tester.pumpAndSettle();
+      return tester.widget<ReelsView>(find.byType(ReelsView));
+    }
 
-    setItems(1);
-    await tester.pumpAndSettle();
-    expect(endReached.calls, 1, reason: 'nothing new came');
+    testWidgets('work without an item-template', (tester) async {
+      final view = await showYaml(tester, '''
+ReelsView:
+  children:
+    - Text: {text: One}
+    - Text: {text: Two}
+''');
+      expect(view.controller.itemCount, 2);
+      await tester.fling(find.byType(Scrollable), const Offset(0, -350), 1000);
+      await tester.pumpAndSettle();
+      expect(find.text('Two'), findsOneWidget);
+    });
 
-    setItems(2);
-    await tester.pumpAndSettle();
-    expect(endReached.calls, 2);
+    testWidgets('come before the item-template items', (tester) async {
+      final view = await showYaml(tester, r'''
+ReelsView:
+  children:
+    - Text: {text: a}
+  item-template:
+    data: ${items}
+    name: item
+    template:
+      Text:
+        text: ${item}
+''');
+      expect(view.controller.itemCount, 3);
+      for (final text in ['a', 'b', 'c']) {
+        expect(find.text(text), findsOneWidget);
+        view.controller.next();
+        await tester.pumpAndSettle();
+      }
+    });
 
-    setItems(10);
+    testWidgets('a short list of children asks for more', (tester) async {
+      final view = ReelsView();
+      final scrollEnd = _RecordingAction();
+      view.controller.onScrollEnd = scrollEnd;
+      view.initChildren(children: [
+        ViewUtil.buildModel(loadYaml('Text: {text: Only}'), {}),
+      ]);
+      await tester.pumpWidget(_TestUtils.wrapWithScope(view));
+      await tester.pumpAndSettle();
+      expect(scrollEnd.calls, 1);
+    });
+  });
+
+  testWidgets('a sideways pull does not refresh', (tester) async {
+    final view = _buildView();
+    final refresh = _RecordingAction();
+    view.controller.direction = Axis.horizontal;
+    view.controller.pullToRefresh = PullToRefresh(refresh);
+    await tester.pumpWidget(_TestUtils.wrapWithScope(view));
     await tester.pumpAndSettle();
-    expect(endReached.calls, 2, reason: 'enough to swipe through');
+    await tester.fling(find.byType(Scrollable), const Offset(250, 0), 1000);
+    await tester.pumpAndSettle();
+    expect(refresh.calls, 0);
   });
 
   testWidgets('direction: horizontal swipes sideways', (tester) async {
