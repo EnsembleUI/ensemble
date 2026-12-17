@@ -911,8 +911,8 @@ class CdnDefinitionProvider extends DefinitionProvider {
   // Rebuild pipeline
   // --------------------------------------------------------
 
-  /// Parses [root] and applies it, all on the calling isolate. Used where the
-  /// caller already holds a decoded map (tests, runtime manifest updates).
+  /// Parses [root] and applies it, all on the calling isolate. Used by the
+  /// testing hooks, which pass an already-decoded map.
   void _rebuildFromRoot(Map<String, dynamic> root) {
     _applyParsedManifest(_parseManifestRoot(root));
   }
