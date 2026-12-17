@@ -3544,9 +3544,9 @@
               "minimum": 0,
               "description": "Dispatch onScrollEnd when this many items are left, including the current one. Default (2)"
             },
-            "itemKeyField": {
+            "itemKey": {
               "type": "string",
-              "description": "The item's field with a unique value. It keeps the shown item and its state in place when the list changes, and is needed to notice when that item is removed."
+              "description": "The field that holds each item's unique id, e.g. id. Needed when the list changes while it is shown (loading more, removing items): it keeps the shown item and its state in place."
             },
             "onItemChange": {
               "description": "Dispatch when another item is shown, with its index as event.data.index. Not for the item shown first.",

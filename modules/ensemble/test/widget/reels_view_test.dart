@@ -49,7 +49,7 @@ class _TestUtils {
 
 ReelsView _buildView({int count = 30, int preloadPages = 0}) {
   final view = ReelsView();
-  view.controller.itemKeyField = 'id';
+  view.controller.itemKey = 'id';
   view.controller.prefetchThreshold = 2;
   view.controller.preloadPages = preloadPages;
   view.controller.itemTemplate = ItemTemplate(
@@ -189,7 +189,7 @@ void main() {
     scope.dataContext.addDataContextById('items', initial);
 
     final view = ReelsView();
-    view.controller.itemKeyField = 'id';
+    view.controller.itemKey = 'id';
     view.controller.itemTemplate = ItemTemplate(
         '\${items}',
         'item',
@@ -458,7 +458,7 @@ void main() {
       view = ReelsView();
       if (currentIndex != null) view.setProperty('currentIndex', currentIndex);
       view.controller
-        ..itemKeyField = 'id'
+        ..itemKey = 'id'
         ..onItemChange = changes = _RecordingAction()
         ..onScrollEnd = scrollEnd = _RecordingAction()
         ..itemTemplate = ItemTemplate(
@@ -570,7 +570,7 @@ void main() {
       await show(tester, ['a', 'b', 'c']);
       final old = view;
       view = ReelsView()
-        ..controller.itemKeyField = 'id'
+        ..controller.itemKey = 'id'
         ..controller.itemTemplate = old.controller.itemTemplate;
       await tester.pumpWidget(
         MaterialApp(

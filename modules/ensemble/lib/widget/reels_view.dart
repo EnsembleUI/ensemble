@@ -45,8 +45,7 @@ class ReelsView extends StatefulWidget
             _controller.pullToRefresh = PullToRefresh.fromMap(value, this),
         'preloadPages': (value) =>
             _controller.preloadPages = Utils.optionalInt(value, min: 0),
-        'itemKeyField': (value) =>
-            _controller.itemKeyField = Utils.optionalString(value),
+        'itemKey': (value) => _controller.itemKey = Utils.optionalString(value),
         'direction': (value) => _controller.direction = Axis.values.from(value),
         'enableScrollGesture': (value) =>
             _controller.enableScrollGesture = Utils.optionalBool(value),
@@ -101,7 +100,7 @@ class ReelsViewController extends BoxController {
   int? prefetchThreshold;
   int? preloadPages;
   PullToRefresh? pullToRefresh;
-  String? itemKeyField;
+  String? itemKey;
   Axis? direction;
   bool? enableScrollGesture;
   int currentIndex = 0;
@@ -252,7 +251,7 @@ class ReelsViewState extends EWidgetState<ReelsView>
           index - _childCount);
 
   List<String> _buildKeys() {
-    final field = widget._controller.itemKeyField;
+    final field = widget._controller.itemKey;
     final used = <String>{};
     return List.generate(itemCount, (index) {
       if (index < _childCount) return 'child:$index';
