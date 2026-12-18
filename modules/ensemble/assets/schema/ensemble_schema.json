@@ -3534,10 +3534,15 @@
               ],
               "description": "The direction to swipe in. Default (vertical)"
             },
-            "preloadPages": {
+            "preloadNext": {
               "type": "integer",
               "minimum": 0,
-              "description": "How many items to keep built on each side of the current one. Default (0)"
+              "description": "How many items to keep built after the current one. Default (0)"
+            },
+            "preloadPrevious": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "How many items to keep built before the current one. Default (0)"
             },
             "prefetchThreshold": {
               "type": "integer",

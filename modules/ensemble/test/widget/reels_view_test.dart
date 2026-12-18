@@ -47,10 +47,15 @@ class _TestUtils {
   }
 }
 
-ReelsView _buildView({int count = 30, int preloadPages = 0}) {
+ReelsView _buildView({
+  int count = 30,
+  int preloadNext = 0,
+  int preloadPrevious = 0,
+}) {
   final view = ReelsView();
   view.controller.prefetchThreshold = 2;
-  view.controller.preloadPages = preloadPages;
+  view.controller.preloadNext = preloadNext;
+  view.controller.preloadPrevious = preloadPrevious;
   view.controller.itemTemplate = ItemTemplate(
     List.generate(count, (i) => {'id': 'item$i', 'label': 'Item $i'}),
     'item',
@@ -268,10 +273,10 @@ void main() {
     expect(find.text('Item 1'), findsOneWidget);
   });
 
-  testWidgets('preloadPages keeps one previous and one next item', (
+  testWidgets('preloading 1 keeps one previous and one next item', (
     tester,
   ) async {
-    final view = _buildView(preloadPages: 1);
+    final view = _buildView(preloadNext: 1, preloadPrevious: 1);
     await tester.pumpWidget(
       _TestUtils.wrapWithScope(SizedBox(width: 300, height: 400, child: view)),
     );
@@ -297,10 +302,10 @@ void main() {
     expect(find.text('Item 4', skipOffstage: false), findsNothing);
   });
 
-  testWidgets('preloadPages: 3 keeps three items on each side', (
+  testWidgets('preloading 3 keeps three items on each side', (
     tester,
   ) async {
-    final view = _buildView(preloadPages: 3);
+    final view = _buildView(preloadNext: 3, preloadPrevious: 3);
     await tester.pumpWidget(
       _TestUtils.wrapWithScope(SizedBox(width: 300, height: 400, child: view)),
     );
@@ -321,10 +326,56 @@ void main() {
     expect(item(9), findsNothing);
   });
 
+  testWidgets('preloadNext and preloadPrevious follow the current item', (
+    tester,
+  ) async {
+    final view = _buildView(preloadNext: 5, preloadPrevious: 3);
+    await tester.pumpWidget(
+      _TestUtils.wrapWithScope(SizedBox(width: 300, height: 400, child: view)),
+    );
+    await tester.pumpAndSettle();
+
+    Finder item(int i) => find.text('Item $i', skipOffstage: false);
+    void expectBuilt(int from, int to) {
+      for (var i = from - 2; i <= to + 2; i++) {
+        expect(item(i), i >= from && i <= to ? findsOneWidget : findsNothing,
+            reason: 'Item $i');
+      }
+    }
+
+    expectBuilt(0, 5);
+
+    view.controller.navigateTo(10);
+    await tester.pumpAndSettle();
+    expectBuilt(7, 15);
+    final item7 = tester.element(item(7));
+
+    view.controller.previous();
+    await tester.pumpAndSettle();
+    expectBuilt(6, 14);
+    expect(identical(tester.element(item(7)), item7), isTrue);
+  });
+
+  testWidgets('the previous item stays built without preloadPrevious', (
+    tester,
+  ) async {
+    final view = _buildView(preloadNext: 5);
+    await tester.pumpWidget(
+      _TestUtils.wrapWithScope(SizedBox(width: 300, height: 400, child: view)),
+    );
+    await tester.pumpAndSettle();
+
+    view.controller.navigateTo(3);
+    await tester.pumpAndSettle();
+    expect(find.text('Item 1', skipOffstage: false), findsNothing);
+    expect(find.text('Item 2', skipOffstage: false), findsOneWidget,
+        reason: 'a swipe back must not show an empty page');
+  });
+
   testWidgets('items inside the preload window keep their state', (
     tester,
   ) async {
-    final view = _buildView(preloadPages: 3);
+    final view = _buildView(preloadNext: 3, preloadPrevious: 3);
     await tester.pumpWidget(
       _TestUtils.wrapWithScope(SizedBox(width: 300, height: 400, child: view)),
     );
@@ -690,7 +741,7 @@ void main() {
 
   testWidgets('turning the phone keeps the state of every built item',
       (tester) async {
-    final view = _buildView(preloadPages: 1);
+    final view = _buildView(preloadNext: 1, preloadPrevious: 1);
     view.controller.pullToRefresh = PullToRefresh(_RecordingAction());
     await tester.pumpWidget(_TestUtils.wrapWithScope(view));
     await tester.pumpAndSettle();

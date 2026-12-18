@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:ensemble/framework/action.dart';
 import 'package:ensemble/framework/event.dart';
 import 'package:ensemble/framework/view/data_scope_widget.dart';
@@ -44,8 +46,10 @@ class ReelsView extends StatefulWidget
             _controller.prefetchThreshold = Utils.optionalInt(value, min: 0),
         'pullToRefresh': (value) =>
             _controller.pullToRefresh = PullToRefresh.fromMap(value, this),
-        'preloadPages': (value) =>
-            _controller.preloadPages = Utils.optionalInt(value, min: 0),
+        'preloadNext': (value) =>
+            _controller.preloadNext = Utils.optionalInt(value, min: 0),
+        'preloadPrevious': (value) =>
+            _controller.preloadPrevious = Utils.optionalInt(value, min: 0),
         'direction': (value) => _controller.direction = Axis.values.from(value),
         'enableScrollGesture': (value) =>
             _controller.enableScrollGesture = Utils.optionalBool(value),
@@ -98,7 +102,8 @@ class ReelsViewController extends BoxController {
   EnsembleAction? onItemChange;
   EnsembleAction? onScrollEnd;
   int? prefetchThreshold;
-  int? preloadPages;
+  int? preloadNext;
+  int? preloadPrevious;
   PullToRefresh? pullToRefresh;
   Axis? direction;
   bool? enableScrollGesture;
@@ -127,6 +132,9 @@ class ReelsViewState extends EWidgetState<ReelsView>
   List<dynamic> _data = const [];
   List<String> _keys = const [];
   int _settledIndex = 0;
+  // The page in view, also while scrolling; the preload window follows it.
+  late final ValueNotifier<int> _pageInView =
+      ValueNotifier(widget._controller.currentIndex);
   // Where a programmatic move is heading; only its final item is reported.
   int? _targetIndex;
   // The last item when the end was last checked, to notice a changed list.
@@ -185,6 +193,7 @@ class ReelsViewState extends EWidgetState<ReelsView>
 
   void _moveSilently(int index) {
     _settledIndex = index;
+    _pageInView.value = index;
     widget._controller.currentIndex = index;
     // Set while jumping: a page added just now is still reported as the old last.
     _targetIndex = index;
@@ -216,17 +225,28 @@ class ReelsViewState extends EWidgetState<ReelsView>
   Widget buildWidget(BuildContext context) {
     widget._controller._state = this;
     final pullToRefresh = widget._controller.pullToRefresh;
+    final preloadNext = widget._controller.preloadNext ?? 0;
+    final preloadPrevious = widget._controller.preloadPrevious ?? 0;
     final Widget pages = _Pages(
       controller: _pageController,
       direction: widget._controller.direction ?? Axis.vertical,
-      // Keeps this many pages built on each side of the active one.
-      preloadPages: widget._controller.preloadPages ?? 0,
+      preloadPages: max(preloadNext, preloadPrevious),
       enableScrollGesture: widget._controller.enableScrollGesture ?? true,
       onPageChanged: _onPageChanged,
       delegate: SliverChildBuilderDelegate(
         (context, index) => KeyedSubtree(
           key: ValueKey(_keys[index]),
-          child: _buildItem(context, index) ?? const SizedBox.shrink(),
+          child: ValueListenableBuilder<int>(
+            valueListenable: _pageInView,
+            child: _buildItem(context, index) ?? const SizedBox.shrink(),
+            // Outside the window the item is dropped, which frees its players.
+            // The pages next to the one in view stay, so a swipe never shows a blank one.
+            builder: (context, page, item) =>
+                index - page <= max(preloadNext, 1) &&
+                        page - index <= max(preloadPrevious, 1)
+                    ? item!
+                    : const SizedBox.shrink(),
+          ),
         ),
         childCount: itemCount,
         // Pages keep their state (and players) when items before them are dropped.
@@ -276,6 +296,7 @@ class ReelsViewState extends EWidgetState<ReelsView>
   }
 
   void _onPageChanged(int index) {
+    _pageInView.value = index;
     if (_targetIndex != null || index == _settledIndex) return;
     _settledIndex = index;
     widget._controller.currentIndex = index;
@@ -359,6 +380,7 @@ class ReelsViewState extends EWidgetState<ReelsView>
   void dispose() {
     widget._controller._state = null;
     _pageController.dispose();
+    _pageInView.dispose();
     super.dispose();
   }
 }
