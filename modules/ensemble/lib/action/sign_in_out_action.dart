@@ -21,37 +21,44 @@ class VerifySignInAction extends EnsembleAction {
   Future execute(BuildContext context, ScopeManager scopeManager) async {
     if (GetIt.instance.isRegistered<AuthContextManager>()) {
       final authContext = GetIt.instance<AuthContextManager>();
-      var user = await authContext.getSignedInUser();
-      final initiallyVerifiedUser = user;
+      var signedInUser = await authContext.getSignedInUserSnapshot();
+      final initiallyVerifiedUser = signedInUser;
+      final expectedFirebaseUid = initiallyVerifiedUser?.firebaseUid;
+      final initiallyVerifiedAppIdentity =
+          initiallyVerifiedUser?.firebaseAppIdentity;
+      final initiallyVerifiedUserId = initiallyVerifiedUser?.user.id;
       String? idToken;
 
-      if (user != null && onSignedIn != null) {
+      if (signedInUser != null && onSignedIn != null) {
         try {
-          idToken = await authContext.getSignedInIdToken(user);
+          idToken = await authContext.getSignedInIdToken(signedInUser);
         } catch (_) {
           // Token refresh failure does not mean the user is signed out.
         }
 
         // Token retrieval may race with Firebase signing the user out.
-        if (user.provider == SignInProvider.firebase ||
-            (user.provider == null && user.client == null)) {
-          user = await authContext.getSignedInUser();
-          if (user?.id != initiallyVerifiedUser?.id) {
+        if (expectedFirebaseUid != null) {
+          signedInUser = await authContext.getSignedInUserSnapshot();
+          if (signedInUser?.firebaseUid != expectedFirebaseUid ||
+              signedInUser?.firebaseAppIdentity !=
+                  initiallyVerifiedAppIdentity ||
+              signedInUser?.user.id != initiallyVerifiedUserId) {
             idToken = null;
           }
         }
       }
 
-      if (user != null && onSignedIn != null) {
+      if (signedInUser != null && onSignedIn != null) {
         return ScreenController().executeAction(context, onSignedIn!,
             event: EnsembleEvent(initiator,
-                data: {'user': user, 'idToken': idToken}));
+                data: {'user': signedInUser.user, 'idToken': idToken}));
       }
 
-      if (user == null && onNotSignedIn != null) {
+      if (signedInUser == null && onNotSignedIn != null) {
         return ScreenController().executeAction(context, onNotSignedIn!,
             event: EnsembleEvent(initiator));
       }
+      return;
     }
     // dispatch onNotSignedIn
     if (onNotSignedIn != null) {

@@ -13,18 +13,27 @@ class _FakeAuthContextManager implements AuthContextManager {
   _FakeAuthContextManager(this.users,
       {this.idToken, this.tokenError, this.firebaseUid = 'firebase-user'});
 
-  final List<AuthenticatedUser?> users;
+  final List<SignedInUserSnapshot?> users;
   final String? idToken;
   final Object? tokenError;
   final String firebaseUid;
+  final String firebaseAppIdentity = 'sports-app:sports-app-id:sports-project';
 
   @override
-  Future<AuthenticatedUser?> getSignedInUser() async => users.removeAt(0);
+  Future<AuthenticatedUser?> getSignedInUser() async =>
+      (await getSignedInUserSnapshot())?.user;
 
   @override
-  Future<String?> getSignedInIdToken(AuthenticatedUser user) async {
+  Future<SignedInUserSnapshot?> getSignedInUserSnapshot() async =>
+      users.removeAt(0);
+
+  @override
+  Future<String?> getSignedInIdToken(SignedInUserSnapshot user) async {
     if (tokenError != null) throw tokenError!;
-    return user.id == firebaseUid ? idToken : null;
+    return user.firebaseUid == firebaseUid &&
+            user.firebaseAppIdentity == firebaseAppIdentity
+        ? idToken
+        : null;
   }
 
   @override
@@ -62,6 +71,16 @@ class _FakeAuthContextManager implements AuthContextManager {
   }) async {}
 }
 
+SignedInUserSnapshot _firebaseUser(String id,
+        {String? firebaseUid,
+        String firebaseAppIdentity =
+            'sports-app:sports-app-id:sports-project'}) =>
+    SignedInUserSnapshot(
+      user: AuthenticatedUser(id: id, provider: SignInProvider.firebase),
+      firebaseUid: firebaseUid ?? id,
+      firebaseAppIdentity: firebaseAppIdentity,
+    );
+
 class _RecordingAction extends EnsembleAction {
   EnsembleEvent? receivedEvent;
 
@@ -97,10 +116,9 @@ void main() {
   testWidgets('drops token when the verified user changes before dispatch',
       (tester) async {
     final authContext = _FakeAuthContextManager([
-      AuthenticatedUser(id: 'firebase-user', provider: SignInProvider.firebase),
-      AuthenticatedUser(
-          id: 'different-user', provider: SignInProvider.firebase),
-    ], idToken: 'token-for-first-user');
+      _firebaseUser('google-account-a', firebaseUid: 'firebase-user-a'),
+      _firebaseUser('google-account-b', firebaseUid: 'firebase-user-b'),
+    ], idToken: 'token-for-first-user', firebaseUid: 'firebase-user-a');
     GetIt.instance.registerSingleton<AuthContextManager>(authContext);
     addTearDown(() => GetIt.instance.unregister<AuthContextManager>());
 
@@ -109,15 +127,15 @@ void main() {
     await VerifySignInAction(onSignedIn: onSignedIn)
         .execute(context, scopeManager);
 
-    expect(onSignedIn.receivedEvent?.data['user'].id, 'different-user');
+    expect(onSignedIn.receivedEvent?.data['user'].id, 'google-account-b');
     expect(onSignedIn.receivedEvent?.data['idToken'], isNull);
   });
 
   testWidgets('does not include a token when the Firebase UID does not match',
       (tester) async {
     final authContext = _FakeAuthContextManager([
-      AuthenticatedUser(id: 'firebase-user', provider: SignInProvider.firebase),
-      AuthenticatedUser(id: 'firebase-user', provider: SignInProvider.firebase),
+      _firebaseUser('google-account', firebaseUid: 'firebase-user'),
+      _firebaseUser('google-account', firebaseUid: 'firebase-user'),
     ], idToken: 'token-for-different-user', firebaseUid: 'different-user');
     GetIt.instance.registerSingleton<AuthContextManager>(authContext);
     addTearDown(() => GetIt.instance.unregister<AuthContextManager>());
@@ -127,15 +145,15 @@ void main() {
     await VerifySignInAction(onSignedIn: onSignedIn)
         .execute(context, scopeManager);
 
-    expect(onSignedIn.receivedEvent?.data['user'].id, 'firebase-user');
+    expect(onSignedIn.receivedEvent?.data['user'].id, 'google-account');
     expect(onSignedIn.receivedEvent?.data['idToken'], isNull);
   });
 
   testWidgets('still fires onSignedIn when token retrieval fails',
       (tester) async {
     final authContext = _FakeAuthContextManager([
-      AuthenticatedUser(id: 'firebase-user', provider: SignInProvider.firebase),
-      AuthenticatedUser(id: 'firebase-user', provider: SignInProvider.firebase),
+      _firebaseUser('google-account', firebaseUid: 'firebase-user'),
+      _firebaseUser('google-account', firebaseUid: 'firebase-user'),
     ], tokenError: StateError('token refresh failed'));
     GetIt.instance.registerSingleton<AuthContextManager>(authContext);
     addTearDown(() => GetIt.instance.unregister<AuthContextManager>());
@@ -145,7 +163,41 @@ void main() {
     await VerifySignInAction(onSignedIn: onSignedIn)
         .execute(context, scopeManager);
 
-    expect(onSignedIn.receivedEvent?.data['user'].id, 'firebase-user');
+    expect(onSignedIn.receivedEvent?.data['user'].id, 'google-account');
     expect(onSignedIn.receivedEvent?.data['idToken'], isNull);
+  });
+
+  testWidgets('returns the current profile and its token', (tester) async {
+    final authContext = _FakeAuthContextManager([
+      _firebaseUser('new-google-account', firebaseUid: 'firebase-user-b'),
+      _firebaseUser('new-google-account', firebaseUid: 'firebase-user-b'),
+    ], idToken: 'token-for-new-user', firebaseUid: 'firebase-user-b');
+    GetIt.instance.registerSingleton<AuthContextManager>(authContext);
+    addTearDown(() => GetIt.instance.unregister<AuthContextManager>());
+
+    final (scopeManager, context) = await _pumpScope(tester);
+    final onSignedIn = _RecordingAction();
+    await VerifySignInAction(onSignedIn: onSignedIn)
+        .execute(context, scopeManager);
+
+    expect(onSignedIn.receivedEvent?.data['user'].id, 'new-google-account');
+    expect(onSignedIn.receivedEvent?.data['idToken'], 'token-for-new-user');
+  });
+
+  testWidgets(
+      'does not fire onNotSignedIn for a signed-in user without callback',
+      (tester) async {
+    final authContext = _FakeAuthContextManager([
+      _firebaseUser('google-account', firebaseUid: 'firebase-user'),
+    ]);
+    GetIt.instance.registerSingleton<AuthContextManager>(authContext);
+    addTearDown(() => GetIt.instance.unregister<AuthContextManager>());
+
+    final (scopeManager, context) = await _pumpScope(tester);
+    final onNotSignedIn = _RecordingAction();
+    await VerifySignInAction(onNotSignedIn: onNotSignedIn)
+        .execute(context, scopeManager);
+
+    expect(onNotSignedIn.receivedEvent, isNull);
   });
 }

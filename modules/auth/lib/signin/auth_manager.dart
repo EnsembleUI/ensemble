@@ -334,7 +334,6 @@ class AuthManager with UserAuthentication {
   /// enrich the passed in User with information from Firebase
   void _enrichUserFromFirebase(
       {required AuthenticatedUser user, required User firebaseInfo}) {
-    user.id = firebaseInfo.uid;
     // update basic info if not already there
     user.name ??= firebaseInfo.displayName;
     user.email ??= firebaseInfo.email;
@@ -379,56 +378,131 @@ class AuthManager with UserAuthentication {
   }
 
   Future<AuthenticatedUser?> getSignedInUser() async {
-    AuthenticatedUser? user = getCurrentUser();
-    if (user != null) {
-      // Storage can outlive the Firebase session — confirm Auth still has a user.
-      if (user.provider == SignInProvider.firebase ||
-          (user.provider == null && user.client == null)) {
-        final app = customFirebaseApp ??
-            (Firebase.apps.isNotEmpty ? Firebase.apps.first : null);
-        final firebaseUser = app == null
-            ? null
-            : FirebaseAuth.instanceFor(app: app).currentUser;
-        if (firebaseUser == null) {
-          return null;
-        }
-        user.id = firebaseUser.uid;
-        if (user.client == SignInClient.google) {
-          final googleUser = await _getSignedInUserFromGoogle(user.provider);
-          if (googleUser != null) {
-            googleUser.id = firebaseUser.uid;
-          }
-          return googleUser;
-        }
-      }
-      if (user.client == SignInClient.google) {
-        return _getSignedInUserFromGoogle(user.provider);
-      }
-    }
-    return user;
+    return (await getSignedInUserSnapshot())?.user;
   }
 
-  Future<String?> getSignedInIdToken(AuthenticatedUser user) async {
-    if (user.provider != SignInProvider.firebase &&
-        !(user.provider == null && user.client == null)) {
+  Future<SignedInUserSnapshot?> getSignedInUserSnapshot() async {
+    AuthenticatedUser? user = getCurrentUser();
+    if (user == null) {
       return null;
     }
 
-    final app = customFirebaseApp ??
-        (Firebase.apps.isNotEmpty ? Firebase.apps.first : null);
-    final firebaseUser = app == null
-        ? null
-        : FirebaseAuth.instanceFor(app: app).currentUser;
-    return getIdTokenForUser(user, firebaseUser);
+    // Storage can outlive the Firebase session — confirm Auth still has a user.
+    if (user.provider == SignInProvider.firebase ||
+        (user.provider == null && user.client == null)) {
+      final app = _firebaseAppForCurrentAuth();
+      if (app == null) {
+        return null;
+      }
+      final firebaseUser = FirebaseAuth.instanceFor(app: app).currentUser;
+      if (firebaseUser == null) return null;
+      if (user.client == SignInClient.google) {
+        user = await _getSignedInUserFromGoogle(user.provider);
+        if (user == null) {
+          return null;
+        }
+      }
+      return SignedInUserSnapshot(
+        user: user,
+        firebaseUid: firebaseUser.uid,
+        firebaseAppIdentity: _firebaseAppIdentity(app),
+      );
+    }
+
+    if (user.client == SignInClient.google) {
+      user = await _getSignedInUserFromGoogle(user.provider);
+    }
+    return user == null ? null : SignedInUserSnapshot(user: user);
   }
 
+  Future<String?> getSignedInIdToken(SignedInUserSnapshot signedInUser) async {
+    final expectedFirebaseUid = signedInUser.firebaseUid;
+    if (expectedFirebaseUid == null) {
+      return null;
+    }
+
+    final app = _firebaseAppForCurrentAuth();
+    if (app == null ||
+        _firebaseAppIdentity(app) != signedInUser.firebaseAppIdentity) {
+      return null;
+    }
+    final firebaseUser = FirebaseAuth.instanceFor(app: app).currentUser;
+    return getIdTokenForFirebaseUid(expectedFirebaseUid, firebaseUser);
+  }
+
+  String _firebaseAppIdentity(FirebaseApp app) =>
+      '${app.name}:${app.options.appId}:${app.options.projectId}';
+
   @visibleForTesting
-  static Future<String?> getIdTokenForUser(
-      AuthenticatedUser user, User? firebaseUser) {
-    if (firebaseUser == null || firebaseUser.uid != user.id) {
+  static Future<String?> getIdTokenForFirebaseUid(
+      String expectedFirebaseUid, User? firebaseUser) {
+    if (firebaseUser == null || firebaseUser.uid != expectedFirebaseUid) {
       return Future.value(null);
     }
     return firebaseUser.getIdToken();
+  }
+
+  FirebaseApp? _firebaseAppForCurrentAuth() {
+    if (customFirebaseApp != null) {
+      final options = _firebaseOptionsForCurrentPlatform();
+      if (options == null ||
+          SignInUtils.areFirebaseOptionsEqual(
+              customFirebaseApp!.options, options)) {
+        return customFirebaseApp;
+      }
+    }
+
+    List<FirebaseApp> initializedApps;
+    try {
+      initializedApps = Firebase.apps;
+    } catch (_) {
+      initializedApps = const [];
+    }
+
+    final options = _firebaseOptionsForCurrentPlatform();
+    FirebaseApp? defaultApp;
+    if (options == null) {
+      try {
+        defaultApp = Firebase.app();
+      } catch (_) {
+        // Without configured options, only the default app can be selected safely.
+      }
+    }
+
+    return resolveFirebaseAppForAuth(
+      customApp: null,
+      configuredOptions: options,
+      initializedApps: initializedApps,
+      defaultApp: defaultApp,
+    );
+  }
+
+  @visibleForTesting
+  static FirebaseApp? resolveFirebaseAppForAuth({
+    required FirebaseApp? customApp,
+    required FirebaseOptions? configuredOptions,
+    required List<FirebaseApp> initializedApps,
+    FirebaseApp? defaultApp,
+  }) {
+    if (customApp != null &&
+        (configuredOptions == null ||
+            SignInUtils.areFirebaseOptionsEqual(
+                customApp.options, configuredOptions))) {
+      return customApp;
+    }
+
+    if (configuredOptions != null) {
+      return initializedApps.firstWhereOrNull((app) {
+        try {
+          return SignInUtils.areFirebaseOptionsEqual(
+              app.options, configuredOptions);
+        } catch (_) {
+          return false;
+        }
+      });
+    }
+
+    return defaultApp;
   }
 
   Future<AuthenticatedUser?> _getSignedInUserFromGoogle(
@@ -592,7 +666,12 @@ class AuthContextManagerImpl with Invokable implements AuthContextManager {
   }
 
   @override
-  Future<String?> getSignedInIdToken(AuthenticatedUser user) {
+  Future<SignedInUserSnapshot?> getSignedInUserSnapshot() {
+    return AuthManager().getSignedInUserSnapshot();
+  }
+
+  @override
+  Future<String?> getSignedInIdToken(SignedInUserSnapshot user) {
     return AuthManager().getSignedInIdToken(user);
   }
 
