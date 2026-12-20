@@ -179,7 +179,6 @@ class ReelsViewState extends EWidgetState<ReelsView>
     if (newIndex != null && newIndex != _settledIndex) {
       _moveSilently(newIndex);
     }
-    _scrollEndArmed = true;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       if (_targetIndex == null) _restorePosition();
@@ -232,7 +231,8 @@ class ReelsViewState extends EWidgetState<ReelsView>
       direction: widget._controller.direction ?? Axis.vertical,
       preloadPages: max(preloadNext, preloadPrevious),
       enableScrollGesture: widget._controller.enableScrollGesture ?? true,
-      onPageChanged: _onPageChanged,
+      onPageInView: (index) => _pageInView.value = index,
+      onPageSettled: _onPageChanged,
       delegate: SliverChildBuilderDelegate(
         (context, index) => KeyedSubtree(
           key: ValueKey(_keys[index]),
@@ -296,7 +296,6 @@ class ReelsViewState extends EWidgetState<ReelsView>
   }
 
   void _onPageChanged(int index) {
-    _pageInView.value = index;
     if (_targetIndex != null || index == _settledIndex) return;
     _settledIndex = index;
     widget._controller.currentIndex = index;
@@ -316,6 +315,7 @@ class ReelsViewState extends EWidgetState<ReelsView>
     final end = itemCount == 0 ? null : _keys.last;
     if (end == _checkedEnd) return;
     _checkedEnd = end;
+    _scrollEndArmed = true;
     _checkScrollEnd();
   }
 
@@ -354,7 +354,10 @@ class ReelsViewState extends EWidgetState<ReelsView>
         .whenComplete(() {
       if (!mounted || _targetIndex != index) return;
       _targetIndex = null;
-      // A finger can stop the animation early, so ask where it ended.
+      // A finger that stopped the animation is reported when its swipe settles.
+      if (!_canMove || _pageController.position.isScrollingNotifier.value) {
+        return;
+      }
       _onPageChanged(_pageController.page!.round());
     });
   }
@@ -393,7 +396,8 @@ class _Pages extends StatelessWidget {
     required this.direction,
     required this.preloadPages,
     required this.enableScrollGesture,
-    required this.onPageChanged,
+    required this.onPageInView,
+    required this.onPageSettled,
     required this.delegate,
   });
 
@@ -401,7 +405,8 @@ class _Pages extends StatelessWidget {
   final Axis direction;
   final int preloadPages;
   final bool enableScrollGesture;
-  final ValueChanged<int> onPageChanged;
+  final ValueChanged<int> onPageInView;
+  final ValueChanged<int> onPageSettled;
   final SliverChildDelegate delegate;
 
   @override
@@ -412,10 +417,12 @@ class _Pages extends StatelessWidget {
     return NotificationListener<ScrollNotification>(
       onNotification: (notification) {
         final metrics = notification.metrics;
-        if (notification is ScrollUpdateNotification &&
-            notification.depth == 0 &&
-            metrics is PageMetrics) {
-          onPageChanged(metrics.page!.round());
+        if (notification.depth == 0 && metrics is PageMetrics) {
+          if (notification is ScrollUpdateNotification) {
+            onPageInView(metrics.page!.round());
+          } else if (notification is ScrollEndNotification) {
+            onPageSettled(metrics.page!.round());
+          }
         }
         // Pull to refresh comes from the top, so it must not see sideways swipes.
         return direction == Axis.horizontal;

@@ -542,6 +542,32 @@ void main() {
       expect(scrollEnd.calls, 2, reason: 'enough to swipe through');
     });
 
+    testWidgets('the same list again near the end does not ask twice',
+        (tester) async {
+      await show(tester, ['a', 'b', 'c', 'd', 'e', 'f']);
+      view.controller.navigateTo(4);
+      await tester.pumpAndSettle();
+      expect(scrollEnd.calls, 1);
+      setItems(['a', 'b', 'c', 'd', 'e', 'f']);
+      await tester.pumpAndSettle();
+      view.controller.navigateTo(5);
+      await tester.pumpAndSettle();
+      expect(scrollEnd.calls, 1);
+    });
+
+    testWidgets('a list emptied during a move reports nothing', (tester) async {
+      await show(tester, ['a', 'b', 'c', 'd']);
+      view.controller.navigateTo(1);
+      await tester.pumpAndSettle();
+      changes.calls = 0;
+      view.controller.navigateTo(3);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 80));
+      setItems([]);
+      await tester.pumpAndSettle();
+      expect(changes.calls, 0);
+    });
+
     testWidgets('stays on the shown item when others come or go',
         (tester) async {
       await show(tester, ['a', 'b', 'c', 'd']);
@@ -693,6 +719,50 @@ void main() {
       await tester.pumpAndSettle();
       expect(view.controller.currentIndex, inExclusiveRange(0, 10));
       expect(find.text('Item ${view.controller.currentIndex}'), findsOneWidget);
+      expect(changes.calls, 1);
+    });
+
+    Future<void> swipe(WidgetTester tester, {required bool back}) async {
+      final finger = await tester.startGesture(const Offset(150, 350));
+      for (var i = 0; i < 4; i++) {
+        await finger.moveBy(const Offset(0, -70));
+        await tester.pump();
+      }
+      if (back) {
+        for (var i = 0; i < 4; i++) {
+          await finger.moveBy(const Offset(0, 70));
+          await tester.pump();
+        }
+      }
+      await finger.up();
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('a swipe that turns back halfway reports nothing',
+        (tester) async {
+      await show(tester);
+      await swipe(tester, back: true);
+      expect(find.text('Item 0'), findsOneWidget);
+      expect([changes.calls, view.controller.currentIndex], [0, 0]);
+    });
+
+    testWidgets('a full swipe reports the new item once', (tester) async {
+      await show(tester);
+      await swipe(tester, back: false);
+      expect(find.text('Item 1'), findsOneWidget);
+      expect([changes.calls, changes.data['index']], [1, 1]);
+    });
+
+    testWidgets('a swipe that turns back near the end does not ask for more',
+        (tester) async {
+      await show(tester);
+      final scrollEnd = view.controller.onScrollEnd = _RecordingAction();
+      view.controller.navigateTo(27);
+      await tester.pumpAndSettle();
+      await swipe(tester, back: true);
+      expect(scrollEnd.calls, 0);
+      await swipe(tester, back: false);
+      expect(scrollEnd.calls, 1);
     });
 
     testWidgets('a late currentIndex does not undo a swipe', (tester) async {

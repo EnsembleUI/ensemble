@@ -3509,113 +3509,6 @@
         }
       ]
     },
-    "ReelsView-payload": {
-      "type": "object",
-      "allOf": [
-        {
-          "properties": {
-            "id": {
-              "type": "string",
-              "description": "A unique identifier for this widget"
-            },
-            "children": {
-              "$ref": "#/$defs/Widgets",
-              "description": "Fixed items, shown before the item-template's items"
-            },
-            "enableScrollGesture": {
-              "type": "boolean",
-              "description": "Whether the user can swipe. Methods and currentIndex still work when false. Default (true)"
-            },
-            "direction": {
-              "type": "string",
-              "enum": [
-                "vertical",
-                "horizontal"
-              ],
-              "description": "The direction to swipe in. Default (vertical)"
-            },
-            "preloadNext": {
-              "type": "integer",
-              "minimum": 0,
-              "description": "How many items to keep built after the current one. Default (0)"
-            },
-            "preloadPrevious": {
-              "type": "integer",
-              "minimum": 0,
-              "description": "How many items to keep built before the current one. Default (0)"
-            },
-            "prefetchThreshold": {
-              "type": "integer",
-              "minimum": 0,
-              "description": "Dispatch onScrollEnd when this many items are left, including the current one. Default (2)"
-            },
-            "item-template": {
-              "type": "object",
-              "properties": {
-                "key": {
-                  "type": "string",
-                  "description": "Each item's unique value, e.g. ${reel.id}. Needed when the list changes while it is shown (loading more, removing items): it keeps the shown item and its state in place."
-                }
-              }
-            },
-            "onItemChange": {
-              "description": "Dispatch when another item is shown, with its index as event.data.index. Not for the item shown first.",
-              "$ref": "#/$defs/Action-payload"
-            },
-            "onScrollEnd": {
-              "description": "Dispatch near the end of the list, to load more items. It dispatches again when the last item changes or the user returns to the end.",
-              "$ref": "#/$defs/Action-payload"
-            },
-            "pullToRefresh": {
-              "type": "object",
-              "required": [
-                "onPullToRefresh"
-              ],
-              "description": "Refresh when pulling past the first item. Only for the vertical direction.",
-              "properties": {
-                "onPullToRefresh": {
-                  "$ref": "#/$defs/Action-payload"
-                },
-                "indicatorType": {
-                  "type": "string",
-                  "enum": [
-                    "material",
-                    "cupertino"
-                  ],
-                  "description": "The look-and-feel of the refresh indicator. Default is 'material'."
-                },
-                "indicatorMinDuration": {
-                  "type": "integer",
-                  "description": "The minimum duration in milliseconds that the indicator will be shown"
-                },
-                "indicatorPadding": {
-                  "$ref": "#/$defs/Padding-payload"
-                }
-              }
-            },
-            "styles": {
-              "allOf": [
-                {
-                  "$ref": "#/$defs/boxStyles"
-                },
-                {
-                  "type": "object",
-                  "properties": {
-                    "currentIndex": {
-                      "type": "integer",
-                      "description": "The item to show. Changing it moves there. Default (0)"
-                    }
-                  }
-                }
-              ]
-            }
-          }
-        },
-        {
-          "$ref": "#/$defs/Templated-payload"
-        }
-      ]
-    },
     "Templated-payload": {
       "type": "object",
       "properties": {
@@ -6446,17 +6339,6 @@
             "Carousel": {
               "$ref": "#/$defs/Carousel-payload",
               "description": "Kitchen Sink Example: https://studio.ensembleui.com/app/e24402cb-75e2-404c-866c-29e6c3dd7992/screen/2e1d88b1-f281-4c2c-9bb1-bd18016d2b8c#"
-            }
-          }
-        },
-        {
-          "title": "ReelsView",
-          "required": [
-            "ReelsView"
-          ],
-          "properties": {
-            "ReelsView": {
-              "$ref": "#/$defs/ReelsView-payload"
             }
           }
         },
