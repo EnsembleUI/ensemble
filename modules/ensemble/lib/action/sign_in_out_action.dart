@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:ensemble/framework/action.dart';
 import 'package:ensemble/framework/event.dart';
 import 'package:ensemble/framework/scope.dart';
@@ -13,6 +15,7 @@ class VerifySignInAction extends EnsembleAction {
 
   /// Action executed when a signed-in user is detected.
   final EnsembleAction? onSignedIn;
+
   /// Action executed when no signed-in user is detected.
   final EnsembleAction? onNotSignedIn;
 
@@ -21,49 +24,32 @@ class VerifySignInAction extends EnsembleAction {
   Future execute(BuildContext context, ScopeManager scopeManager) async {
     if (GetIt.instance.isRegistered<AuthContextManager>()) {
       final authContext = GetIt.instance<AuthContextManager>();
-      var signedInUser = await authContext.getSignedInUserSnapshot();
-      final initiallyVerifiedUser = signedInUser;
-      final expectedFirebaseUid = initiallyVerifiedUser?.firebaseUid;
-      final initiallyVerifiedAppIdentity =
-          initiallyVerifiedUser?.firebaseAppIdentity;
-      final initiallyVerifiedUserId = initiallyVerifiedUser?.user.id;
-      String? idToken;
+      final user = await authContext.getSignedInUser();
+      if (user != null) {
+        if (onSignedIn == null) return;
 
-      if (signedInUser != null && onSignedIn != null) {
+        String? idToken;
         try {
-          idToken = await authContext.getSignedInIdToken(signedInUser);
+          idToken = await authContext.getSignedInIdToken(user);
         } catch (_) {
           // Token refresh failure does not mean the user is signed out.
         }
 
-        // Token retrieval may race with Firebase signing the user out.
-        if (expectedFirebaseUid != null) {
-          signedInUser = await authContext.getSignedInUserSnapshot();
-          if (signedInUser?.firebaseUid != expectedFirebaseUid ||
-              signedInUser?.firebaseAppIdentity !=
-                  initiallyVerifiedAppIdentity ||
-              signedInUser?.user.id != initiallyVerifiedUserId) {
-            idToken = null;
-          }
-        }
-      }
-
-      if (signedInUser != null && onSignedIn != null) {
-        return ScreenController().executeAction(context, onSignedIn!,
+        unawaited(ScreenController().executeAction(context, onSignedIn!,
             event: EnsembleEvent(initiator,
-                data: {'user': signedInUser.user, 'idToken': idToken}));
+                data: {'user': user, 'idToken': idToken})));
       }
 
-      if (signedInUser == null && onNotSignedIn != null) {
-        return ScreenController().executeAction(context, onNotSignedIn!,
-            event: EnsembleEvent(initiator));
+      if (onNotSignedIn != null) {
+        unawaited(ScreenController().executeAction(context, onNotSignedIn!,
+            event: EnsembleEvent(initiator)));
       }
       return;
     }
     // dispatch onNotSignedIn
     if (onNotSignedIn != null) {
-      ScreenController().executeAction(context, onNotSignedIn!,
-          event: EnsembleEvent(initiator));
+      unawaited(ScreenController().executeAction(context, onNotSignedIn!,
+          event: EnsembleEvent(initiator)));
     }
   }
 }
@@ -114,6 +100,7 @@ class SignInAction extends EnsembleAction {
 
   /// Credentials returned by the server-backed sign-in flow.
   final Map serverCredentials;
+
   /// Identity token returned by a sign-in provider.
   final String idToken;
 

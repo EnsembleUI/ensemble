@@ -3,8 +3,7 @@ import 'package:ensemble_ts_interpreter/invokables/invokable.dart';
 
 abstract class AuthContextManager {
   Future<AuthenticatedUser?> getSignedInUser();
-  Future<SignedInUserSnapshot?> getSignedInUserSnapshot();
-  Future<String?> getSignedInIdToken(SignedInUserSnapshot user);
+  Future<String?> getSignedInIdToken(AuthenticatedUser user);
   Future<void> signOut();
 
   Future<void> sendVerificationCode({
@@ -46,12 +45,7 @@ class AuthContextManagerStub implements AuthContextManager {
   }
 
   @override
-  Future<String?> getSignedInIdToken(SignedInUserSnapshot user) {
-    throw RuntimeError('Auth is not enabled.');
-  }
-
-  @override
-  Future<SignedInUserSnapshot?> getSignedInUserSnapshot() {
+  Future<String?> getSignedInIdToken(AuthenticatedUser user) {
     throw RuntimeError('Auth is not enabled.');
   }
 
@@ -165,19 +159,6 @@ class AuthenticatedUser with Invokable {
   Map<String, Function> setters() {
     return {};
   }
-}
-
-/// A signed-in user with the Firebase identity verified for this check.
-class SignedInUserSnapshot {
-  const SignedInUserSnapshot({
-    required this.user,
-    this.firebaseUid,
-    this.firebaseAppIdentity,
-  });
-
-  final AuthenticatedUser user;
-  final String? firebaseUid;
-  final String? firebaseAppIdentity;
 }
 
 enum SignInClient { google, apple, microsoft, auth0 }
