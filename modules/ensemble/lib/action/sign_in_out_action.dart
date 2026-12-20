@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:ensemble/framework/action.dart';
 import 'package:ensemble/framework/event.dart';
 import 'package:ensemble/framework/scope.dart';
@@ -13,6 +15,7 @@ class VerifySignInAction extends EnsembleAction {
 
   /// Action executed when a signed-in user is detected.
   final EnsembleAction? onSignedIn;
+
   /// Action executed when no signed-in user is detected.
   final EnsembleAction? onNotSignedIn;
 
@@ -20,25 +23,34 @@ class VerifySignInAction extends EnsembleAction {
   @override
   Future execute(BuildContext context, ScopeManager scopeManager) async {
     if (GetIt.instance.isRegistered<AuthContextManager>()) {
-      var authContext = GetIt.instance<AuthContextManager>();
-      return authContext.getSignedInUser().then((user) {
-        // dispatched onSignedIn
-        if (user != null && onSignedIn != null) {
-          ScreenController().executeAction(context, onSignedIn!,
-              event: EnsembleEvent(initiator, data: {user: user}));
+      final authContext = GetIt.instance<AuthContextManager>();
+      final user = await authContext.getSignedInUser();
+      if (user != null) {
+        if (onSignedIn == null) return;
+
+        String? idToken;
+        try {
+          idToken = await authContext.getSignedInIdToken(user);
+        } catch (_) {
+          // Token refresh failure does not mean the user is signed out.
         }
 
-        // dispatch onNotSignedIn
-        if (user == null && onNotSignedIn != null) {
-          ScreenController().executeAction(context, onNotSignedIn!,
-              event: EnsembleEvent(initiator));
-        }
-      });
+        unawaited(ScreenController().executeAction(context, onSignedIn!,
+            event: EnsembleEvent(initiator,
+                data: {'user': user, 'idToken': idToken})));
+        return;
+      }
+
+      if (onNotSignedIn != null) {
+        unawaited(ScreenController().executeAction(context, onNotSignedIn!,
+            event: EnsembleEvent(initiator)));
+      }
+      return;
     }
     // dispatch onNotSignedIn
     if (onNotSignedIn != null) {
-      ScreenController().executeAction(context, onNotSignedIn!,
-          event: EnsembleEvent(initiator));
+      unawaited(ScreenController().executeAction(context, onNotSignedIn!,
+          event: EnsembleEvent(initiator)));
     }
   }
 }
@@ -89,6 +101,7 @@ class SignInAction extends EnsembleAction {
 
   /// Credentials returned by the server-backed sign-in flow.
   final Map serverCredentials;
+
   /// Identity token returned by a sign-in provider.
   final String idToken;
 
