@@ -162,4 +162,25 @@ void main() {
 
     expect(onNotSignedIn.receivedEvent, isNotNull);
   });
+
+  testWidgets('only fires onSignedIn when both callbacks are configured',
+      (tester) async {
+    final authContext = _FakeAuthContextManager(
+      user: AuthenticatedUser(id: 'signed-in-user'),
+      idToken: 'firebase-id-token',
+    );
+    GetIt.instance.registerSingleton<AuthContextManager>(authContext);
+    addTearDown(() => GetIt.instance.unregister<AuthContextManager>());
+
+    final (scopeManager, context) = await _pumpScope(tester);
+    final onSignedIn = _RecordingAction();
+    final onNotSignedIn = _RecordingAction();
+    await VerifySignInAction(
+      onSignedIn: onSignedIn,
+      onNotSignedIn: onNotSignedIn,
+    ).execute(context, scopeManager);
+
+    expect(onSignedIn.receivedEvent?.data['idToken'], 'firebase-id-token');
+    expect(onNotSignedIn.receivedEvent, isNull);
+  });
 }

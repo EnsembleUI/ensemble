@@ -418,9 +418,19 @@ class AuthManager with UserAuthentication {
     }
 
     final app = _getCurrentFirebaseApp();
-    return app == null
-        ? null
-        : FirebaseAuth.instanceFor(app: app).currentUser?.getIdToken();
+    final firebaseUser =
+        app == null ? null : FirebaseAuth.instanceFor(app: app).currentUser;
+    return getIdTokenForUser(user, firebaseUser);
+  }
+
+  @visibleForTesting
+  static Future<String?> getIdTokenForUser(
+      AuthenticatedUser user, User? firebaseUser) {
+    if (firebaseUser == null ||
+        (user.client == null && user.id != firebaseUser.uid)) {
+      return Future.value(null);
+    }
+    return firebaseUser.getIdToken();
   }
 
   Future<AuthenticatedUser?> _getSignedInUserFromGoogle(

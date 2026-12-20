@@ -38,6 +38,7 @@ class VerifySignInAction extends EnsembleAction {
         unawaited(ScreenController().executeAction(context, onSignedIn!,
             event: EnsembleEvent(initiator,
                 data: {'user': user, 'idToken': idToken})));
+        return;
       }
 
       if (onNotSignedIn != null) {
