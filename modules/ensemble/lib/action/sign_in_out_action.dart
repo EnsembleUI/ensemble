@@ -20,20 +20,38 @@ class VerifySignInAction extends EnsembleAction {
   @override
   Future execute(BuildContext context, ScopeManager scopeManager) async {
     if (GetIt.instance.isRegistered<AuthContextManager>()) {
-      var authContext = GetIt.instance<AuthContextManager>();
-      return authContext.getSignedInUser().then((user) {
-        // dispatched onSignedIn
-        if (user != null && onSignedIn != null) {
-          ScreenController().executeAction(context, onSignedIn!,
-              event: EnsembleEvent(initiator, data: {user: user}));
+      final authContext = GetIt.instance<AuthContextManager>();
+      var user = await authContext.getSignedInUser();
+      final initiallyVerifiedUser = user;
+      String? idToken;
+
+      if (user != null && onSignedIn != null) {
+        try {
+          idToken = await authContext.getSignedInIdToken(user);
+        } catch (_) {
+          // Token refresh failure does not mean the user is signed out.
         }
 
-        // dispatch onNotSignedIn
-        if (user == null && onNotSignedIn != null) {
-          ScreenController().executeAction(context, onNotSignedIn!,
-              event: EnsembleEvent(initiator));
+        // Token retrieval may race with Firebase signing the user out.
+        if (user.provider == SignInProvider.firebase ||
+            (user.provider == null && user.client == null)) {
+          user = await authContext.getSignedInUser();
+          if (user?.id != initiallyVerifiedUser?.id) {
+            idToken = null;
+          }
         }
-      });
+      }
+
+      if (user != null && onSignedIn != null) {
+        return ScreenController().executeAction(context, onSignedIn!,
+            event: EnsembleEvent(initiator,
+                data: {'user': user, 'idToken': idToken}));
+      }
+
+      if (user == null && onNotSignedIn != null) {
+        return ScreenController().executeAction(context, onNotSignedIn!,
+            event: EnsembleEvent(initiator));
+      }
     }
     // dispatch onNotSignedIn
     if (onNotSignedIn != null) {
