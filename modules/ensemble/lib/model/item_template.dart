@@ -4,7 +4,7 @@ import 'package:ensemble/util/utils.dart';
 class ItemTemplate extends BaseItemTemplate {
   final dynamic template;
 
-  // An expression for each item's unique value, e.g. ${item.id}; only ReelsView uses it.
+  // An expression for each item's unique value, e.g. ${item.id}.
   final String? key;
 
   ItemTemplate(
