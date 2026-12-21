@@ -134,19 +134,19 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    view.controller.navigateTo(28);
+    view.controller.animateToPage(28);
     await tester.pumpAndSettle();
     expect(changes.calls, greaterThan(0));
     expect(scrollEnd.calls, 1);
 
-    view.controller.navigateTo(29);
+    view.controller.animateToPage(29);
     await tester.pumpAndSettle();
     expect(scrollEnd.calls, 1);
 
     // Moving away from the threshold re-arms the event.
-    view.controller.navigateTo(25);
+    view.controller.animateToPage(25);
     await tester.pumpAndSettle();
-    view.controller.navigateTo(28);
+    view.controller.animateToPage(28);
     await tester.pumpAndSettle();
     expect(scrollEnd.calls, 2);
   });
@@ -164,19 +164,19 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    view.controller.navigateTo(24); // 6 items remain
+    view.controller.animateToPage(24); // 6 items remain
     await tester.pumpAndSettle();
     expect(scrollEnd.calls, 0);
 
-    view.controller.navigateTo(25); // 5 remain
+    view.controller.animateToPage(25); // 5 remain
     await tester.pumpAndSettle();
     expect(scrollEnd.calls, 0);
 
-    view.controller.navigateTo(26); // 4 remain -> fires
+    view.controller.animateToPage(26); // 4 remain -> fires
     await tester.pumpAndSettle();
     expect(scrollEnd.calls, 1);
 
-    view.controller.navigateTo(27); // still inside the threshold
+    view.controller.animateToPage(27); // still inside the threshold
     await tester.pumpAndSettle();
     expect(scrollEnd.calls, 1);
   });
@@ -317,7 +317,7 @@ void main() {
     }
     expect(item(4), findsNothing);
 
-    view.controller.navigateTo(5);
+    view.controller.animateToPage(5);
     await tester.pumpAndSettle();
     expect(item(1), findsNothing);
     for (var i = 2; i <= 8; i++) {
@@ -345,7 +345,7 @@ void main() {
 
     expectBuilt(0, 5);
 
-    view.controller.navigateTo(10);
+    view.controller.animateToPage(10);
     await tester.pumpAndSettle();
     expectBuilt(7, 15);
     final item7 = tester.element(item(7));
@@ -365,7 +365,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    view.controller.navigateTo(3);
+    view.controller.animateToPage(3);
     await tester.pumpAndSettle();
     expect(find.text('Item 1', skipOffstage: false), findsNothing);
     expect(find.text('Item 2', skipOffstage: false), findsOneWidget,
@@ -477,7 +477,7 @@ void main() {
       return view;
     }
 
-    (await rebuild()).controller.navigateTo(3);
+    (await rebuild()).controller.animateToPage(3);
     await tester.pumpAndSettle();
 
     expect((await rebuild()).controller.currentIndex, 3);
@@ -545,22 +545,22 @@ void main() {
     testWidgets('the same list again near the end does not ask twice',
         (tester) async {
       await show(tester, ['a', 'b', 'c', 'd', 'e', 'f']);
-      view.controller.navigateTo(4);
+      view.controller.animateToPage(4);
       await tester.pumpAndSettle();
       expect(scrollEnd.calls, 1);
       setItems(['a', 'b', 'c', 'd', 'e', 'f']);
       await tester.pumpAndSettle();
-      view.controller.navigateTo(5);
+      view.controller.animateToPage(5);
       await tester.pumpAndSettle();
       expect(scrollEnd.calls, 1);
     });
 
     testWidgets('a list emptied during a move reports nothing', (tester) async {
       await show(tester, ['a', 'b', 'c', 'd']);
-      view.controller.navigateTo(1);
+      view.controller.animateToPage(1);
       await tester.pumpAndSettle();
       changes.calls = 0;
-      view.controller.navigateTo(3);
+      view.controller.animateToPage(3);
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 80));
       setItems([]);
@@ -571,7 +571,7 @@ void main() {
     testWidgets('stays on the shown item when others come or go',
         (tester) async {
       await show(tester, ['a', 'b', 'c', 'd']);
-      view.controller.navigateTo(2);
+      view.controller.animateToPage(2);
       await tester.pumpAndSettle();
       changes.calls = 0;
       setItems(['c', 'd', 'e']);
@@ -586,7 +586,7 @@ void main() {
 
     testWidgets('reports the item that replaces a removed one', (tester) async {
       await show(tester, ['a', 'b', 'c']);
-      view.controller.navigateTo(1);
+      view.controller.animateToPage(1);
       await tester.pumpAndSettle();
       changes.calls = 0;
       setItems(['a', 'c']);
@@ -623,7 +623,7 @@ void main() {
 
     testWidgets('survives repeated ids', (tester) async {
       await show(tester, ['a', 'b', 'a', 'c']);
-      view.controller.navigateTo(3);
+      view.controller.animateToPage(3);
       await tester.pumpAndSettle();
       setItems(['z', 'a', 'b', 'a', 'c']);
       await tester.pumpAndSettle();
@@ -633,7 +633,7 @@ void main() {
 
     testWidgets('starts over after it was empty', (tester) async {
       await show(tester, ['a', 'b', 'c']);
-      view.controller.navigateTo(2);
+      view.controller.animateToPage(2);
       await tester.pumpAndSettle();
       setItems([]);
       await tester.pumpAndSettle();
@@ -682,9 +682,9 @@ void main() {
     }
 
     final moves = <String, void Function()>{
-      'navigateTo': () => view.methods()['navigateTo']!(6),
-      'navigateTo a calculated number': () =>
-          view.methods()['navigateTo']!(13 / 2),
+      'animateToPage': () => view.methods()['animateToPage']!(6),
+      'animateToPage a calculated number': () =>
+          view.methods()['animateToPage']!(13 / 2),
       'currentIndex': () => view.setProperty('currentIndex', 6),
     };
     for (final move in moves.entries) {
@@ -710,7 +710,7 @@ void main() {
     testWidgets('a finger that stops the animation reports where it ended',
         (tester) async {
       await show(tester);
-      view.controller.navigateTo(10);
+      view.controller.animateToPage(10);
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 30));
       final finger = await tester.startGesture(const Offset(150, 200));
@@ -757,12 +757,31 @@ void main() {
         (tester) async {
       await show(tester);
       final scrollEnd = view.controller.onScrollEnd = _RecordingAction();
-      view.controller.navigateTo(27);
+      view.controller.animateToPage(27);
       await tester.pumpAndSettle();
       await swipe(tester, back: true);
       expect(scrollEnd.calls, 0);
       await swipe(tester, back: false);
       expect(scrollEnd.calls, 1);
+    });
+
+    testWidgets('a reel caught while moving and pulled back reports nothing',
+        (tester) async {
+      await show(tester);
+      final position =
+          tester.state<ScrollableState>(find.byType(Scrollable)).position;
+      await tester.fling(find.byType(Scrollable), const Offset(0, -150), 800);
+      while (position.pixels < 0.6 * 400) {
+        await tester.pump(const Duration(milliseconds: 8));
+      }
+      final finger = await tester.startGesture(const Offset(150, 200));
+      await tester.pump();
+      await finger.moveBy(const Offset(0, 300));
+      await tester.pump();
+      await finger.up();
+      await tester.pumpAndSettle();
+      expect(find.text('Item 0'), findsOneWidget);
+      expect(changes.calls, 0);
     });
 
     testWidgets('a late currentIndex does not undo a swipe', (tester) async {
@@ -914,6 +933,120 @@ ReelsView:
       await tester.fling(find.byType(Scrollable), const Offset(0, -350), 1000);
       await tester.pumpAndSettle();
       expect(find.text('Two'), findsOneWidget);
+    });
+
+    testWidgets('show before the item-template data has loaded',
+        (tester) async {
+      final view = await showYaml(tester, r'''
+ReelsView:
+  children:
+    - Text: {text: header}
+  item-template:
+    data: ${notLoaded}
+    name: item
+    template:
+      Text:
+        text: ${item}
+''');
+      expect(tester.takeException(), isNull);
+      expect(find.text('header'), findsOneWidget);
+      expect(view.controller.itemCount, 1);
+    });
+
+    testWidgets('other widgets see currentIndex change', (tester) async {
+      await showYaml(tester, r'''
+Column:
+  children:
+    - Text:
+        text: at ${reels.currentIndex}
+    - ReelsView:
+        id: reels
+        styles:
+          height: 400
+        item-template:
+          data: ${items}
+          name: item
+          template:
+            Text:
+              text: ${item}
+''');
+      expect(find.text('at 0'), findsOneWidget);
+      await tester.fling(find.byType(Scrollable), const Offset(0, -350), 1000);
+      await tester.pumpAndSettle();
+      expect(find.text('at 1'), findsOneWidget);
+    });
+
+    testWidgets('other widgets follow when earlier items are dropped',
+        (tester) async {
+      await showYaml(tester, r'''
+Column:
+  children:
+    - Text:
+        text: at ${reels.currentIndex}
+    - ReelsView:
+        id: reels
+        styles:
+          height: 400
+        item-template:
+          data: ${items}
+          name: item
+          key: ${item}
+          template:
+            Text:
+              text: ${item}
+''');
+      await tester.fling(find.byType(Scrollable), const Offset(0, -350), 1000);
+      await tester.pumpAndSettle();
+      expect(find.text('at 1'), findsOneWidget);
+      final scope =
+          DataScopeWidget.getScope(tester.element(find.byType(ReelsView)))!;
+      scope.dataContext.addDataContextById('items', ['c', 'd']);
+      scope.dispatch(ModelChangeEvent(SimpleBindingSource('items'), ['c', 'd'],
+          bindingScope: scope));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(find.text('c'), findsOneWidget);
+      expect(find.text('at 0'), findsOneWidget);
+    });
+
+    testWidgets('horizontal still lets inner scrolling reach the page',
+        (tester) async {
+      var inner = 0;
+      final model = ViewUtil.buildModel(loadYaml(r'''
+ReelsView:
+  direction: horizontal
+  children:
+    - Column:
+        scrollable: true
+        children:
+          - Text: {text: a}
+          - Text: {text: b}
+          - Text: {text: c}
+          - Text: {text: d}
+          - Text: {text: e}
+          - Text: {text: f}
+          - Text: {text: g}
+          - Text: {text: h}
+'''), {});
+      await tester.pumpWidget(_TestUtils.wrapWithScope(
+          NotificationListener<ScrollUpdateNotification>(
+        onNotification: (notification) {
+          if (notification.depth > 0) inner++;
+          return false;
+        },
+        child: SizedBox(
+          width: 300,
+          height: 100,
+          child: Builder(
+            builder: (context) =>
+                DataScopeWidget.getScope(context)!.buildWidget(model),
+          ),
+        ),
+      )));
+      await tester.pumpAndSettle();
+      await tester.drag(find.text('a'), const Offset(0, -60));
+      await tester.pumpAndSettle();
+      expect(inner, greaterThan(0));
     });
 
     testWidgets('come before the item-template items', (tester) async {

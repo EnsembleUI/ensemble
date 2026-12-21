@@ -1,6 +1,7 @@
 import 'dart:math';
 
 import 'package:ensemble/framework/action.dart';
+import 'package:ensemble/framework/bindings.dart';
 import 'package:ensemble/framework/event.dart';
 import 'package:ensemble/framework/view/data_scope_widget.dart';
 import 'package:ensemble/framework/extensions.dart';
@@ -86,7 +87,8 @@ class ReelsView extends StatefulWidget
   Map<String, Function> methods() => {
         'next': () => _controller.next(),
         'previous': () => _controller.previous(),
-        'navigateTo': (num index) => _controller.navigateTo(index.toInt()),
+        'animateToPage': (num index) =>
+            _controller.animateToPage(index.toInt()),
       };
 
   @override
@@ -120,7 +122,7 @@ class ReelsViewController extends BoxController {
 
   void previous() => _state?._step(-1);
 
-  void navigateTo(int index) => _state?._navigateTo(index);
+  void animateToPage(int index) => _state?._navigateTo(index);
 }
 
 class ReelsViewState extends EWidgetState<ReelsView>
@@ -157,6 +159,8 @@ class ReelsViewState extends EWidgetState<ReelsView>
     if (_registered) return;
     _registered = true;
     final template = widget._controller.itemTemplate;
+    // Children show while the item-template data is still loading.
+    _keys = _buildKeys();
     if (template == null) return _onDataChanged(const []);
     registerItemTemplate(context, template, onDataChanged: _onDataChanged);
   }
@@ -172,7 +176,7 @@ class ReelsViewState extends EWidgetState<ReelsView>
     if (itemCount == 0) {
       // Whatever comes next is a new list: start it like the first one.
       _restored = false;
-      widget._controller.currentIndex = widget._controller._requestedIndex ?? 0;
+      _updateCurrentIndex(widget._controller._requestedIndex ?? 0);
     }
     final newIndex = shownKey == null ? null : _indexOfKey(shownKey);
     // Items before the shown one were added or removed: stay on that item.
@@ -193,7 +197,7 @@ class ReelsViewState extends EWidgetState<ReelsView>
   void _moveSilently(int index) {
     _settledIndex = index;
     _pageInView.value = index;
-    widget._controller.currentIndex = index;
+    _updateCurrentIndex(index);
     // Set while jumping: a page added just now is still reported as the old last.
     _targetIndex = index;
     if (_pageController.hasClients) _pageController.jumpToPage(index);
@@ -214,7 +218,7 @@ class ReelsViewState extends EWidgetState<ReelsView>
     } else if (_targetIndex == null &&
         _pageController.position.isScrollingNotifier.value) {
       // A swipe wins: the request may be an earlier onItemChange coming back.
-      widget._controller.currentIndex = _settledIndex;
+      _updateCurrentIndex(_settledIndex);
     } else {
       _navigateTo(index);
     }
@@ -298,9 +302,20 @@ class ReelsViewState extends EWidgetState<ReelsView>
   void _onPageChanged(int index) {
     if (_targetIndex != null || index == _settledIndex) return;
     _settledIndex = index;
-    widget._controller.currentIndex = index;
+    _updateCurrentIndex(index);
     _executeOnItemChange();
     _checkScrollEnd();
+  }
+
+  // Lets other widgets' ${id.currentIndex} follow, as TabBar does for selectedIndex.
+  void _updateCurrentIndex(int index) {
+    widget._controller.currentIndex = index;
+    final id = widget._controller.id;
+    final scope = ScreenController().getScopeManager(context);
+    if (id == null || scope == null) return;
+    scope.dispatch(ModelChangeEvent(
+        WidgetBindingSource(id, property: 'currentIndex'), index,
+        bindingScope: scope));
   }
 
   void _executeOnItemChange() {
@@ -355,10 +370,11 @@ class ReelsViewState extends EWidgetState<ReelsView>
       if (!mounted || _targetIndex != index) return;
       _targetIndex = null;
       // A finger that stopped the animation is reported when its swipe settles.
-      if (!_canMove || _pageController.position.isScrollingNotifier.value) {
+      final page = _canMove ? _wholePage(_pageController.page) : null;
+      if (page == null || _pageController.position.isScrollingNotifier.value) {
         return;
       }
-      _onPageChanged(_pageController.page!.round());
+      _onPageChanged(page);
     });
   }
 
@@ -387,6 +403,10 @@ class ReelsViewState extends EWidgetState<ReelsView>
     super.dispose();
   }
 }
+
+// A finger catching a moving page also ends a scroll, between two pages.
+int? _wholePage(double? page) =>
+    page != null && (page - page.round()).abs() < 0.001 ? page.round() : null;
 
 /// A [PageView] that can keep more than one page built on each side.
 // TODO(flutter-upgrade): on Flutter >= 3.44 use PageView with scrollCacheExtent.
@@ -421,11 +441,12 @@ class _Pages extends StatelessWidget {
           if (notification is ScrollUpdateNotification) {
             onPageInView(metrics.page!.round());
           } else if (notification is ScrollEndNotification) {
-            onPageSettled(metrics.page!.round());
+            final page = _wholePage(metrics.page);
+            if (page != null) onPageSettled(page);
           }
         }
         // Pull to refresh comes from the top, so it must not see sideways swipes.
-        return direction == Axis.horizontal;
+        return direction == Axis.horizontal && notification.depth == 0;
       },
       child: Scrollable(
         axisDirection: axisDirection,
