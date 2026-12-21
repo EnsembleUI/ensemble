@@ -784,6 +784,105 @@ void main() {
       expect(changes.calls, 0);
     });
 
+    Future<TestGesture> drag(WidgetTester tester, List<double> moves) async {
+      final finger = await tester.startGesture(const Offset(150, 380));
+      for (final dy in moves) {
+        await finger.moveBy(Offset(0, dy));
+        await tester.pump();
+      }
+      return finger;
+    }
+
+    testWidgets('a swipe reports its item once the slide looks done',
+        (tester) async {
+      await show(tester);
+      final position =
+          tester.state<ScrollableState>(find.byType(Scrollable)).position;
+      final finger = await drag(tester, [-50, -100, -100]);
+      await finger.up();
+      await tester.pump();
+      expect(changes.calls, 0);
+      while (changes.calls == 0) {
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+      expect(position.isScrollingNotifier.value, isTrue);
+      expect(position.pixels, greaterThan(0.98 * 400));
+      expect(changes.data, {'index': 1});
+      await tester.pumpAndSettle();
+      expect(changes.calls, 1);
+    });
+
+    testWidgets('dragging the item off screen calls onItemLeave once',
+        (tester) async {
+      await show(tester);
+      final leaves = view.controller.onItemLeave = _RecordingAction();
+      final finger = await drag(tester, [-50, -100, -100, -100]);
+      expect(leaves.calls, 0);
+      await finger.moveBy(const Offset(0, -100));
+      await tester.pump();
+      await finger.moveBy(const Offset(0, -100));
+      await tester.pump();
+      expect(leaves.calls, 1);
+      expect(changes.calls, 0);
+      await finger.up();
+      await tester.pumpAndSettle();
+      expect(leaves.calls, 1);
+      expect(changes.calls, 1);
+    });
+
+    testWidgets('an item dragged away and back is reported again',
+        (tester) async {
+      await show(tester);
+      final leaves = view.controller.onItemLeave = _RecordingAction();
+      final finger = await drag(tester, [-50, -200, -200, 200, 200]);
+      await finger.up();
+      await tester.pumpAndSettle();
+      expect(find.text('Item 0'), findsOneWidget);
+      expect(leaves.calls, 1);
+      expect(changes.calls, 1);
+      expect(changes.data, {'index': 0});
+    });
+
+    testWidgets('a flick back from just short of the next item reports only it',
+        (tester) async {
+      await show(tester);
+      var time = Duration.zero;
+      final finger = await tester.createGesture();
+      await finger.down(const Offset(150, 390), timeStamp: time);
+      // Just past the next item, then a slow pull back to just short of it.
+      for (final (dy, ms) in [
+        (-50.0, 16),
+        (-100.0, 16),
+        (-100.0, 16),
+        (-100.0, 16),
+        (-52.0, 16),
+        (1.0, 8),
+        (1.0, 8),
+        (1.0, 8)
+      ]) {
+        time += Duration(milliseconds: ms);
+        await finger.moveBy(Offset(0, dy), timeStamp: time);
+        await tester.pump(Duration(milliseconds: ms));
+      }
+      await finger.up(timeStamp: time + const Duration(milliseconds: 1));
+      while (tester.binding.hasScheduledFrame) {
+        await tester.pump(const Duration(milliseconds: 8));
+      }
+      expect(find.text('Item 0'), findsOneWidget);
+      expect([changes.calls, changes.data['index']], [1, 0]);
+    });
+
+    testWidgets('programmatic moves never call onItemLeave', (tester) async {
+      await show(tester);
+      final leaves = view.controller.onItemLeave = _RecordingAction();
+      view.methods()['animateToPage']!(6);
+      await tester.pumpAndSettle();
+      view.methods()['next']!();
+      await tester.pumpAndSettle();
+      expect(leaves.calls, 0);
+      expect(changes.calls, 2);
+    });
+
     testWidgets('a late currentIndex does not undo a swipe', (tester) async {
       await show(tester);
       final finger = await tester.startGesture(const Offset(150, 350));

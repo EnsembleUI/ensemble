@@ -58,6 +58,8 @@ class ReelsView extends StatefulWidget
             EnsembleAction.from(action, initiator: this),
         'onScrollEnd': (action) => _controller.onScrollEnd =
             EnsembleAction.from(action, initiator: this),
+        'onItemLeave': (action) => _controller.onItemLeave =
+            EnsembleAction.from(action, initiator: this),
       };
 
   void _setCurrentIndex(dynamic value) {
@@ -103,6 +105,7 @@ class ReelsViewController extends BoxController {
   ItemTemplate? itemTemplate;
   EnsembleAction? onItemChange;
   EnsembleAction? onScrollEnd;
+  EnsembleAction? onItemLeave;
   int? prefetchThreshold;
   int? preloadNext;
   int? preloadPrevious;
@@ -144,6 +147,8 @@ class ReelsViewState extends EWidgetState<ReelsView>
   bool _registered = false;
   bool _restored = false;
   bool _scrollEndArmed = true;
+  // The settled item was dragged fully off screen; coming back reports it again.
+  bool _left = false;
 
   int get _childCount => widget._controller.children?.length ?? 0;
 
@@ -237,6 +242,7 @@ class ReelsViewState extends EWidgetState<ReelsView>
       enableScrollGesture: widget._controller.enableScrollGesture ?? true,
       onPageInView: (index) => _pageInView.value = index,
       onPageSettled: _onPageChanged,
+      onDrag: _onDrag,
       delegate: SliverChildBuilderDelegate(
         (context, index) => KeyedSubtree(
           key: ValueKey(_keys[index]),
@@ -300,7 +306,8 @@ class ReelsViewState extends EWidgetState<ReelsView>
   }
 
   void _onPageChanged(int index) {
-    if (_targetIndex != null || index == _settledIndex) return;
+    if (_targetIndex != null || (index == _settledIndex && !_left)) return;
+    _left = false;
     _settledIndex = index;
     _updateCurrentIndex(index);
     _executeOnItemChange();
@@ -316,6 +323,13 @@ class ReelsViewState extends EWidgetState<ReelsView>
     scope.dispatch(ModelChangeEvent(
         WidgetBindingSource(id, property: 'currentIndex'), index,
         bindingScope: scope));
+  }
+
+  void _onDrag(double page) {
+    final action = widget._controller.onItemLeave;
+    if (_left || (page - _settledIndex).abs() < 0.999) return;
+    _left = true;
+    if (action != null) ScreenController().executeAction(context, action);
   }
 
   void _executeOnItemChange() {
@@ -418,6 +432,7 @@ class _Pages extends StatelessWidget {
     required this.enableScrollGesture,
     required this.onPageInView,
     required this.onPageSettled,
+    required this.onDrag,
     required this.delegate,
   });
 
@@ -427,6 +442,7 @@ class _Pages extends StatelessWidget {
   final bool enableScrollGesture;
   final ValueChanged<int> onPageInView;
   final ValueChanged<int> onPageSettled;
+  final ValueChanged<double> onDrag;
   final SliverChildDelegate delegate;
 
   @override
@@ -439,7 +455,17 @@ class _Pages extends StatelessWidget {
         final metrics = notification.metrics;
         if (notification.depth == 0 && metrics is PageMetrics) {
           if (notification is ScrollUpdateNotification) {
-            onPageInView(metrics.page!.round());
+            final page = metrics.page!;
+            onPageInView(page.round());
+            // The snap creeps for its last pixels: this close, moving toward
+            // the page, already counts as settled.
+            final offPage = page - page.round();
+            if (notification.dragDetails != null) {
+              onDrag(page);
+            } else if (offPage.abs() < 0.02 &&
+                offPage * (notification.scrollDelta ?? 0) <= 0) {
+              onPageSettled(page.round());
+            }
           } else if (notification is ScrollEndNotification) {
             final page = _wholePage(metrics.page);
             if (page != null) onPageSettled(page);
