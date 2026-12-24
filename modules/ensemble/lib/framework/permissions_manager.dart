@@ -1,6 +1,7 @@
 import 'package:ensemble/framework/stub/camera_manager.dart';
 import 'package:ensemble/framework/stub/contacts_manager.dart';
 import 'package:ensemble/framework/stub/location_manager.dart';
+import 'package:ensemble/framework/stub/network_info.dart';
 import 'package:ensemble/util/notification_utils.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
@@ -72,6 +73,15 @@ class PermissionsManager {
           status = null;
           break;
         }
+      case Permission.localNetwork:
+        try {
+          final granted =
+              await GetIt.I<NetworkInfoManager>().hasLocalNetworkPermission();
+          status = granted;
+        } catch (_) {
+          status = null;
+          break;
+        }
       default:
         return Future.value(status);
     }
@@ -84,4 +94,5 @@ enum Permission {
   location,
   contacts,
   camera,
+  localNetwork,
 }

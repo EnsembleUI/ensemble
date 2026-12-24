@@ -7,6 +7,10 @@ void main(List<String> arguments) async {
   String? ensembleVersion = getArgumentValue(arguments, 'ensemble_version');
   String? preciseLocationDescription =
       getArgumentValue(arguments, 'preciseLocationDescription');
+  // Opt-in: only apps targeting SDK 37+ that reach local devices need this
+  final bool useLocalNetwork =
+      getArgumentValue(arguments, 'localNetworkPermission')?.toLowerCase() ==
+          'true';
 
   final statements = {
     'moduleStatements': [
@@ -33,7 +37,9 @@ ensemble_network_info:
 
   final androidPermissions = [
     '<uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />',
-    '<uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />'
+    '<uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />',
+    if (useLocalNetwork)
+      '<uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />',
   ];
 
   final iOSPermissions = [

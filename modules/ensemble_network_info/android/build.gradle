@@ -1,0 +1,18 @@
+group 'com.ensembleui.ensemble_network_info'
+version '1.0'
+
+apply plugin: 'com.android.library'
+
+android {
+    namespace 'com.ensembleui.ensemble_network_info'
+    compileSdkVersion 34
+
+    defaultConfig {
+        minSdkVersion 21
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}

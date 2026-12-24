@@ -44,12 +44,53 @@ No additional configuration was found in this package. Host apps must configure 
 
 The source checks `Geolocator.isLocationServiceEnabled()`, checks location permission, and requests permission when it is denied. Platform manifest entries and iOS usage descriptions are not declared in this package.
 
+### Local network permission (Android 17+)
+
+Apps targeting SDK 37 need this permission to reach devices on the local network. Declare it in the app's own `AndroidManifest.xml`:
+
+```xml
+<uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
+```
+
+Or let the starter script add it:
+
+```bash
+dart scripts/modules/enable_network_info.dart platform=android localNetworkPermission=true
+```
+
+On Android 17, declaring it blocks local access until the user allows it, even if the app targets a lower SDK.
+
+`checkPermission` with type `localNetwork` never prompts. `requestLocalNetworkPermission` prompts only if needed:
+
+```yaml
+checkPermission:
+  type: localNetwork
+  onAuthorized:
+    executeAction:
+      name: connectToDevice
+  onNotDetermined:
+    requestLocalNetworkPermission:
+      onAuthorized:
+        executeAction:
+          name: connectToDevice
+      onDenied:
+        executeAction:
+          name: showNoAccessMessage
+  onDenied:
+    executeAction:
+      name: showNoAccessMessage
+```
+
+`requestLocalNetworkPermission` returns `event.data.status`: `granted`, `denied`, `permanentlyDenied` (only the app settings can change it), `notDetermined` (prompt dismissed) or `notRequired` (iOS, web, Android 16 and lower). Setup problems run `onError`.
+
 ## API Reference
 
 | API | Type | Description |
 | --- | ---- | ----------- |
 | `NetworkInfoImpl` | Service | Implements Ensemble's `NetworkInfoManager` using `network_info_plus`. |
 | `getNetworkInfo()` | Method | Returns an `InvokableNetworkInfo` with the available Wi-Fi metadata. |
+| `hasLocalNetworkPermission()` | Method | Returns whether local network access is allowed, or `null` if not answered yet, without prompting. |
+| `requestLocalNetworkPermission()` | Method | Prompts for the local network permission if needed and returns the status. |
 | `getLocationStatus()` | Method | Returns the current location permission/service status used by Wi-Fi metadata calls. |
 
 ## Development
