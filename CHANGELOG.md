@@ -3,6 +3,141 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## 2026-12-24
+
+### Changes
+
+---
+
+Packages with breaking changes:
+
+ - There are no breaking changes in this release.
+
+Packages with other changes:
+
+ - [`ensemble` - `v1.3.9`](#ensemble---v139)
+ - [`ensemble_network_info` - `v1.3.9`](#ensemble_network_info---v139)
+ - [`ensemble_stripe` - `v1.3.9`](#ensemble_stripe---v139)
+ - [`ensemble_file_manager` - `v1.3.9`](#ensemble_file_manager---v139)
+ - [`ensemble_chat` - `v1.3.9`](#ensemble_chat---v139)
+ - [`ensemble_auth` - `v1.3.9`](#ensemble_auth---v139)
+ - [`ensemble_bluetooth` - `v1.3.9`](#ensemble_bluetooth---v139)
+ - [`ensemble_wifi` - `v1.3.9`](#ensemble_wifi---v139)
+ - [`ensemble_face_camera` - `v1.3.9`](#ensemble_face_camera---v139)
+ - [`ensemble_connect` - `v1.3.9`](#ensemble_connect---v139)
+ - [`ensemble_contacts` - `v1.3.9`](#ensemble_contacts---v139)
+ - [`ensemble_location` - `v1.3.9`](#ensemble_location---v139)
+ - [`ensemble_camera` - `v1.3.9`](#ensemble_camera---v139)
+ - [`ensemble_deeplink` - `v1.3.9`](#ensemble_deeplink---v139)
+ - [`ensemble_remote_config` - `v1.3.9`](#ensemble_remote_config---v139)
+ - [`ensemble_firebase_analytics` - `v1.3.9`](#ensemble_firebase_analytics---v139)
+ - [`ensemble_qr_scanner` - `v1.3.9`](#ensemble_qr_scanner---v139)
+ - [`ensemble_adobe_analytics` - `v1.3.9`](#ensemble_adobe_analytics---v139)
+ - [`ensemble_moengage` - `v1.3.9`](#ensemble_moengage---v139)
+ - [`ensemble_bracket` - `v1.3.9`](#ensemble_bracket---v139)
+ - [`ensemble_test_runner` - `v1.4.11`](#ensemble_test_runner---v1411)
+
+Packages with dependency updates only:
+
+> Packages listed below depend on other packages in this workspace that have had changes. Their versions have been incremented to bump the minimum dependency versions of the packages they depend upon in this project.
+
+ - `ensemble_test_runner` - `v1.4.11`
+
+---
+
+#### `ensemble` - `v1.3.9`
+
+ - **REFACTOR**(reels): set the item key with key in the item-template. ([c6715e49](https://github.com/ensembleUI/ensemble/commit/c6715e4935a7079d1a3581caca2f84ae5238dff0))
+ - **REFACTOR**(reels): rename itemKeyField to itemKey. ([84ec30b5](https://github.com/ensembleUI/ensemble/commit/84ec30b50da9508a872b6e16d128cb8540c62356))
+ - **FIX**(reels): fix edge cases issue. ([467b359b](https://github.com/ensembleUI/ensemble/commit/467b359bc10f73a3df37b9df5a42238b155e6ad9))
+ - **FIX**(reels): fix item change on swipe. ([e3a7f1ca](https://github.com/ensembleUI/ensemble/commit/e3a7f1ca9f54189bd1c955a877d1d5730bc5f31b))
+ - **FIX**(reels): finish the ReelsView fixes. ([c95214a8](https://github.com/ensembleUI/ensemble/commit/c95214a8a0ad951cc0d31f4ce50a7884eb94f577))
+ - **FIX**(reels): make ReelsView stable and generic. ([9c35e969](https://github.com/ensembleUI/ensemble/commit/9c35e969b97a688d24c2b3b20af1f602d3fe5f9e))
+ - **FIX**(reels): open ReelsView on the saved item instead of flashing the first one. ([e99ccc0c](https://github.com/ensembleUI/ensemble/commit/e99ccc0c9ef2f72a6c5112ad40002da7f67a7597))
+ - **FIX**(reels): keep the active reel and its page state when earlier items drop. ([228fc7b6](https://github.com/ensembleUI/ensemble/commit/228fc7b6f879f5b91dd076b3fd0e5343820f90ab))
+ - **FEAT**(reels): add onItemLeave and report the item as the swipe lands. ([3bbb886c](https://github.com/ensembleUI/ensemble/commit/3bbb886cb799be1e27291742e773542163dcb5b8))
+ - **FEAT**(reels): preload a different number of items ahead and behind. ([c6b37776](https://github.com/ensembleUI/ensemble/commit/c6b377763743a3986d4d03d705ac12b796e1e4ea))
+ - **FEAT**(reels): add direction property to ReelsView for customizable scroll direction. ([aaa70c1c](https://github.com/ensembleUI/ensemble/commit/aaa70c1c8d322ec41fa472528462398e468372f1))
+ - **FEAT**(reels): add ReelsView widget with pull-to-refresh and safe-area insets. ([ef4d9354](https://github.com/ensembleUI/ensemble/commit/ef4d9354e3b1a8c452fa22f7c7bea9c42445ce81))
+ - **DOCS**: describe item-template key generically. ([7c40bdd7](https://github.com/ensembleUI/ensemble/commit/7c40bdd70cecaac16cdf613da4eee0e325ae242c))
+
+#### `ensemble_network_info` - `v1.3.9`
+
+ - Bump "ensemble_network_info" to `1.3.9`.
+
+#### `ensemble_stripe` - `v1.3.9`
+
+ - Bump "ensemble_stripe" to `1.3.9`.
+
+#### `ensemble_file_manager` - `v1.3.9`
+
+ - Bump "ensemble_file_manager" to `1.3.9`.
+
+#### `ensemble_chat` - `v1.3.9`
+
+ - Bump "ensemble_chat" to `1.3.9`.
+
+#### `ensemble_auth` - `v1.3.9`
+
+ - Bump "ensemble_auth" to `1.3.9`.
+
+#### `ensemble_bluetooth` - `v1.3.9`
+
+ - Bump "ensemble_bluetooth" to `1.3.9`.
+
+#### `ensemble_wifi` - `v1.3.9`
+
+ - Bump "ensemble_wifi" to `1.3.9`.
+
+#### `ensemble_face_camera` - `v1.3.9`
+
+ - Bump "ensemble_face_camera" to `1.3.9`.
+
+#### `ensemble_connect` - `v1.3.9`
+
+ - Bump "ensemble_connect" to `1.3.9`.
+
+#### `ensemble_contacts` - `v1.3.9`
+
+ - Bump "ensemble_contacts" to `1.3.9`.
+
+#### `ensemble_location` - `v1.3.9`
+
+ - Bump "ensemble_location" to `1.3.9`.
+
+#### `ensemble_camera` - `v1.3.9`
+
+ - Bump "ensemble_camera" to `1.3.9`.
+
+#### `ensemble_deeplink` - `v1.3.9`
+
+ - Bump "ensemble_deeplink" to `1.3.9`.
+
+#### `ensemble_remote_config` - `v1.3.9`
+
+ - Bump "ensemble_remote_config" to `1.3.9`.
+
+#### `ensemble_firebase_analytics` - `v1.3.9`
+
+ - Bump "ensemble_firebase_analytics" to `1.3.9`.
+
+#### `ensemble_qr_scanner` - `v1.3.9`
+
+ - Bump "ensemble_qr_scanner" to `1.3.9`.
+
+#### `ensemble_adobe_analytics` - `v1.3.9`
+
+ - Bump "ensemble_adobe_analytics" to `1.3.9`.
+
+#### `ensemble_moengage` - `v1.3.9`
+
+ - Bump "ensemble_moengage" to `1.3.9`.
+
+#### `ensemble_bracket` - `v1.3.9`
+
+ - Bump "ensemble_bracket" to `1.3.9`.
+
+
 ## 2026-12-17
 
 ### Changes
