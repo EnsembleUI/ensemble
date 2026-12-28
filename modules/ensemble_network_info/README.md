@@ -87,6 +87,8 @@ All callbacks are optional:
 
 `event.data.status` is `granted`, `denied`, `permanentlyDenied` (only the app settings can change it), `notDetermined`, `notRequired` (iOS, web, Android 16 and lower) or `error` (details in `event.error`).
 
+On iOS, `onAuthorized` doesn't mean the user allowed access. iOS has its own local network permission and shows that prompt on the first local connection, so handle connection failures in your app.
+
 #### Check the permission
 
 `checkPermission` with type `localNetwork` never prompts:

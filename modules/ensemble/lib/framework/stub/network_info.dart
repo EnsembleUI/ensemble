@@ -66,7 +66,9 @@ enum LocalNetworkPermissionStatus {
   /// The user has not made a choice yet.
   notDetermined,
 
-  /// This platform or OS version has no such permission.
+  /// This platform or OS version doesn't need this Android permission. On iOS
+  /// this doesn't mean access is allowed: the system asks on the first local
+  /// connection.
   notRequired;
 
   /// Authorized (true), denied (false) or undecided (null).

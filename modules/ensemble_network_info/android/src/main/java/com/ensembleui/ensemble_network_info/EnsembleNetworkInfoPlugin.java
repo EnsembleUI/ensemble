@@ -141,12 +141,16 @@ public class EnsembleNetworkInfoPlugin
   /**
    * Android only says whether a rationale should be shown: false before the first answer, true
    * after one denial, and false again once it stops prompting. A request that ends in false is
-   * therefore permanent only if the user denied before; otherwise the first prompt was dismissed.
+   * therefore permanent only if the user denied before or no prompt was shown (denying another
+   * "Nearby devices" permission, e.g. Bluetooth, counts too); otherwise the prompt was dismissed.
    */
   private String onDenied() {
     boolean canAskAgain = shouldShowRationale();
     boolean deniedBefore = rationaleBeforeRequest || prefs().getBoolean(KEY_DENIED, false);
-    if (!canAskAgain && !deniedBefore) {
+    // The answer to a prompt arrives before the app regains focus.
+    boolean promptShown =
+        activityBinding == null || !activityBinding.getActivity().hasWindowFocus();
+    if (!canAskAgain && !deniedBefore && promptShown) {
       return "notDetermined";
     }
     prefs().edit().putBoolean(KEY_DENIED, true).apply();
