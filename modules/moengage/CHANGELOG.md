@@ -1,3 +1,7 @@
+## 1.3.9
+
+ - Bump "ensemble_moengage" to `1.3.9`.
+
 ## 1.3.8
 
  - Bump "ensemble_moengage" to `1.3.8`.
