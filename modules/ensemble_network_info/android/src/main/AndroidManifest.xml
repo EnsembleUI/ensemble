@@ -1,0 +1,3 @@
+<!-- ACCESS_LOCAL_NETWORK is deliberately not declared here: it would be added to
+     every app using this module. Apps that need it declare it themselves. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" />

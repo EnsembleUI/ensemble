@@ -44,12 +44,80 @@ No additional configuration was found in this package. Host apps must configure 
 
 The source checks `Geolocator.isLocationServiceEnabled()`, checks location permission, and requests permission when it is denied. Platform manifest entries and iOS usage descriptions are not declared in this package.
 
+### Local network permission (Android 17+)
+
+Apps targeting SDK 37 need this permission to reach devices on the local network. Declare it in the app's own `AndroidManifest.xml`:
+
+```xml
+<uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
+```
+
+Or let the starter script add it:
+
+```bash
+dart scripts/modules/enable_network_info.dart platform=android localNetworkPermission=true
+```
+
+On Android 17, declaring it blocks local access until the user allows it, even if the app targets a lower SDK.
+
+#### Request the permission
+
+`requestLocalNetworkPermission` prompts only if needed, so you don't have to check first:
+
+```yaml
+requestLocalNetworkPermission:
+  onAuthorized: # allowed, or not needed on this device
+    executeAction:
+      name: connectToDevice
+  onDenied: # refused
+    executeAction:
+      name: showNoAccessMessage
+  onNotDetermined: # prompt dismissed without an answer
+    executeAction:
+      name: showNoAccessMessage
+  onError: # setup problem, e.g. the manifest entry is missing
+    executeAction:
+      name: showSetupError
+```
+
+All callbacks are optional:
+
+- Without `onNotDetermined`, a dismissed prompt runs `onDenied`.
+- Without `onError`, a setup problem throws an error. It never runs `onDenied`.
+
+`event.data.status` is `granted`, `denied`, `permanentlyDenied` (only the app settings can change it), `notDetermined`, `notRequired` (iOS, web, Android 16 and lower) or `error` (details in `event.error`).
+
+On iOS, `onAuthorized` doesn't mean the user allowed access. iOS has its own local network permission and shows that prompt on the first local connection, so handle connection failures in your app.
+
+#### Check the permission
+
+`checkPermission` with type `localNetwork` never prompts:
+
+```yaml
+checkPermission:
+  type: localNetwork
+  onAuthorized: # allowed, or not needed on this device
+    executeAction:
+      name: connectToDevice
+  onDenied: # refused, but Android can ask again
+    executeAction:
+      name: showNoAccessMessage
+  onNotDetermined: # not asked yet, or permanently denied
+    executeAction:
+      name: askForAccess
+```
+
+- Only a request can report `permanentlyDenied`. Android doesn't expose it, so `checkPermission` runs `onNotDetermined` in that case.
+- `checkPermission` has no `onError`. Setup problems also run `onNotDetermined`, and it doesn't fall back to `onDenied`.
+
 ## API Reference
 
 | API | Type | Description |
 | --- | ---- | ----------- |
 | `NetworkInfoImpl` | Service | Implements Ensemble's `NetworkInfoManager` using `network_info_plus`. |
 | `getNetworkInfo()` | Method | Returns an `InvokableNetworkInfo` with the available Wi-Fi metadata. |
+| `hasLocalNetworkPermission()` | Method | Returns whether local network access is allowed, or `null` if not answered yet or permanently denied, without prompting. |
+| `requestLocalNetworkPermission()` | Method | Prompts for the local network permission if needed and returns the status. |
 | `getLocationStatus()` | Method | Returns the current location permission/service status used by Wi-Fi metadata calls. |
 
 ## Development

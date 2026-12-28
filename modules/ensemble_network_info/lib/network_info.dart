@@ -18,6 +18,9 @@ class NetworkInfoImpl implements ensembleNetWorkInfo.NetworkInfoManager {
   /// Creates a network-info manager backed by the platform implementation.
   NetworkInfoImpl();
 
+  static const _localNetworkChannel = MethodChannel(
+      'com.ensembleui.ensemble_network_info/local_network_permission');
+
   final NetworkInfo _networkInfo = NetworkInfo();
 
   /// Returns the current Wi-Fi BSSID when the platform exposes it.
@@ -137,6 +140,25 @@ class NetworkInfoImpl implements ensembleNetWorkInfo.NetworkInfoManager {
     final permission = await Geolocator.checkPermission();
     return LocationPermissionStatus.values
         .firstWhere((element) => element.name == permission.name);
+  }
+
+  /// Returns whether local network access is allowed, without prompting.
+  @override
+  Future<bool?> hasLocalNetworkPermission() async =>
+      (await _localNetworkPermission('check')).isAuthorized;
+
+  /// Asks for the local network permission unless it is already granted.
+  @override
+  Future<ensembleNetWorkInfo.LocalNetworkPermissionStatus> requestLocalNetworkPermission() =>
+      _localNetworkPermission('request');
+
+  Future<ensembleNetWorkInfo.LocalNetworkPermissionStatus> _localNetworkPermission(
+      String method) async {
+    if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) {
+      return ensembleNetWorkInfo.LocalNetworkPermissionStatus.notRequired;
+    }
+    final status = await _localNetworkChannel.invokeMethod<String>(method);
+    return ensembleNetWorkInfo.LocalNetworkPermissionStatus.values.byName(status!);
   }
 
   /// Returns whether location services are ready, disabled, or denied.

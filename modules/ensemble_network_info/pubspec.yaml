@@ -37,6 +37,12 @@ dev_dependencies:
 
 # The following section is specific to Flutter packages.
 flutter:
+  # Android only: native code for the local network permission.
+  plugin:
+    platforms:
+      android:
+        package: com.ensembleui.ensemble_network_info
+        pluginClass: EnsembleNetworkInfoPlugin
 
   # To add assets to your package, add an assets section, like this:
   # assets:
