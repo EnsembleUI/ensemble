@@ -9,7 +9,7 @@ abstract class NetworkInfoManager {
   Future<InvokableNetworkInfo> getNetworkInfo();
 
   /// Whether local network access is allowed, or null if the user hasn't
-  /// answered yet. Never shows a prompt.
+  /// answered yet or denied it permanently. Never shows a prompt.
   Future<bool?> hasLocalNetworkPermission();
 
   /// Shows the system prompt if the local network permission is not granted yet.

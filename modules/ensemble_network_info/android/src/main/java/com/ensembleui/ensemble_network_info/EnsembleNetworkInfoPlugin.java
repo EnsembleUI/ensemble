@@ -32,10 +32,10 @@ public class EnsembleNetworkInfoPlugin
 
   private static final int REQUEST_CODE = 28737;
 
-  // Android doesn't expose "permanently denied", so past answers are remembered.
+  // Android doesn't expose "permanently denied", so a past denial is remembered. Only used to
+  // interpret a request's result: it can be outdated after a restored backup or permission reset.
   private static final String PREFS = "ensemble_local_network_permission";
   private static final String KEY_DENIED = "denied";
-  private static final String KEY_PERMANENTLY_DENIED = "permanentlyDenied";
 
   private MethodChannel channel;
   private Context context;
@@ -82,18 +82,12 @@ public class EnsembleNetworkInfoPlugin
     } else if (!isDeclared()) {
       failNotDeclared(result);
     } else {
-      result.success(lastKnownStatus());
+      result.success(statusWithoutRequest());
     }
   }
 
-  private String lastKnownStatus() {
-    if (shouldShowRationale()) {
-      return "denied";
-    }
-    if (prefs().getBoolean(KEY_PERMANENTLY_DENIED, false)) {
-      return "permanentlyDenied";
-    }
-    return prefs().getBoolean(KEY_DENIED, false) ? "denied" : "notDetermined";
+  private String statusWithoutRequest() {
+    return shouldShowRationale() ? "denied" : "notDetermined";
   }
 
   private void request(MethodChannel.Result result) {
@@ -127,7 +121,7 @@ public class EnsembleNetworkInfoPlugin
       status = onGranted();
     } else if (grantResults.length == 0) {
       // Interrupted, e.g. another permission prompt was already open: nothing was answered.
-      status = lastKnownStatus();
+      status = statusWithoutRequest();
     } else {
       status = onDenied();
     }
@@ -138,7 +132,7 @@ public class EnsembleNetworkInfoPlugin
   }
 
   private String onGranted() {
-    if (prefs().contains(KEY_DENIED) || prefs().contains(KEY_PERMANENTLY_DENIED)) {
+    if (prefs().contains(KEY_DENIED)) {
       prefs().edit().clear().apply();
     }
     return "granted";
@@ -155,11 +149,7 @@ public class EnsembleNetworkInfoPlugin
     if (!canAskAgain && !deniedBefore) {
       return "notDetermined";
     }
-    prefs()
-        .edit()
-        .putBoolean(KEY_DENIED, true)
-        .putBoolean(KEY_PERMANENTLY_DENIED, !canAskAgain)
-        .apply();
+    prefs().edit().putBoolean(KEY_DENIED, true).apply();
     return canAskAgain ? "denied" : "permanentlyDenied";
   }
 

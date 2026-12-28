@@ -83,13 +83,15 @@ checkPermission:
 
 `requestLocalNetworkPermission` returns `event.data.status`: `granted`, `denied`, `permanentlyDenied` (only the app settings can change it), `notDetermined` (prompt dismissed) or `notRequired` (iOS, web, Android 16 and lower). Setup problems run `onError`.
 
+Only a request can report `permanentlyDenied`. Android doesn't expose it, so `checkPermission` runs `onNotDetermined` in that case.
+
 ## API Reference
 
 | API | Type | Description |
 | --- | ---- | ----------- |
 | `NetworkInfoImpl` | Service | Implements Ensemble's `NetworkInfoManager` using `network_info_plus`. |
 | `getNetworkInfo()` | Method | Returns an `InvokableNetworkInfo` with the available Wi-Fi metadata. |
-| `hasLocalNetworkPermission()` | Method | Returns whether local network access is allowed, or `null` if not answered yet, without prompting. |
+| `hasLocalNetworkPermission()` | Method | Returns whether local network access is allowed, or `null` if not answered yet or permanently denied, without prompting. |
 | `requestLocalNetworkPermission()` | Method | Prompts for the local network permission if needed and returns the status. |
 | `getLocationStatus()` | Method | Returns the current location permission/service status used by Wi-Fi metadata calls. |
 
