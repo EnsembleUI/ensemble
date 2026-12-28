@@ -3,6 +3,134 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## 2026-12-28
+
+### Changes
+
+---
+
+Packages with breaking changes:
+
+ - There are no breaking changes in this release.
+
+Packages with other changes:
+
+ - [`ensemble` - `v1.3.10`](#ensemble---v1310)
+ - [`ensemble_network_info` - `v1.3.10`](#ensemble_network_info---v1310)
+ - [`ensemble_stripe` - `v1.3.10`](#ensemble_stripe---v1310)
+ - [`ensemble_file_manager` - `v1.3.10`](#ensemble_file_manager---v1310)
+ - [`ensemble_chat` - `v1.3.10`](#ensemble_chat---v1310)
+ - [`ensemble_auth` - `v1.3.10`](#ensemble_auth---v1310)
+ - [`ensemble_bluetooth` - `v1.3.10`](#ensemble_bluetooth---v1310)
+ - [`ensemble_wifi` - `v1.3.10`](#ensemble_wifi---v1310)
+ - [`ensemble_face_camera` - `v1.3.10`](#ensemble_face_camera---v1310)
+ - [`ensemble_connect` - `v1.3.10`](#ensemble_connect---v1310)
+ - [`ensemble_contacts` - `v1.3.10`](#ensemble_contacts---v1310)
+ - [`ensemble_location` - `v1.3.10`](#ensemble_location---v1310)
+ - [`ensemble_camera` - `v1.3.10`](#ensemble_camera---v1310)
+ - [`ensemble_deeplink` - `v1.3.10`](#ensemble_deeplink---v1310)
+ - [`ensemble_remote_config` - `v1.3.10`](#ensemble_remote_config---v1310)
+ - [`ensemble_firebase_analytics` - `v1.3.10`](#ensemble_firebase_analytics---v1310)
+ - [`ensemble_qr_scanner` - `v1.3.10`](#ensemble_qr_scanner---v1310)
+ - [`ensemble_adobe_analytics` - `v1.3.10`](#ensemble_adobe_analytics---v1310)
+ - [`ensemble_moengage` - `v1.3.10`](#ensemble_moengage---v1310)
+ - [`ensemble_bracket` - `v1.3.10`](#ensemble_bracket---v1310)
+ - [`ensemble_test_runner` - `v1.4.12`](#ensemble_test_runner---v1412)
+
+Packages with dependency updates only:
+
+> Packages listed below depend on other packages in this workspace that have had changes. Their versions have been incremented to bump the minimum dependency versions of the packages they depend upon in this project.
+
+ - `ensemble_test_runner` - `v1.4.12`
+
+---
+
+#### `ensemble` - `v1.3.10`
+
+ - **FEAT**(network_info): improve documentation on local network permission handling for iOS and Android. ([4ac2f6e5](https://github.com/ensembleUI/ensemble/commit/4ac2f6e516aa35dfb0c8cd8ecfbaadc8de9eed41))
+ - **FEAT**(network_info): update local network permission handling and documentation. ([fbbbc375](https://github.com/ensembleUI/ensemble/commit/fbbbc3759adbab4ec68bec05740fd7399e4d1300))
+ - **FEAT**(network_info): support Android 17 local network permission. ([5ddca14f](https://github.com/ensembleUI/ensemble/commit/5ddca14f586706c381d365cc62d7de38297c28e5))
+
+#### `ensemble_network_info` - `v1.3.10`
+
+ - **FEAT**(network_info): improve documentation on local network permission handling for iOS and Android. ([4ac2f6e5](https://github.com/ensembleUI/ensemble/commit/4ac2f6e516aa35dfb0c8cd8ecfbaadc8de9eed41))
+ - **FEAT**(network_info): enhance local network permission request handling and documentation. ([d6a2a125](https://github.com/ensembleUI/ensemble/commit/d6a2a125a65d0ac147320459c5aff49c043b46d0))
+ - **FEAT**(network_info): update local network permission handling and documentation. ([fbbbc375](https://github.com/ensembleUI/ensemble/commit/fbbbc3759adbab4ec68bec05740fd7399e4d1300))
+ - **FEAT**(network_info): support Android 17 local network permission. ([5ddca14f](https://github.com/ensembleUI/ensemble/commit/5ddca14f586706c381d365cc62d7de38297c28e5))
+
+#### `ensemble_stripe` - `v1.3.10`
+
+ - Bump "ensemble_stripe" to `1.3.10`.
+
+#### `ensemble_file_manager` - `v1.3.10`
+
+ - Bump "ensemble_file_manager" to `1.3.10`.
+
+#### `ensemble_chat` - `v1.3.10`
+
+ - Bump "ensemble_chat" to `1.3.10`.
+
+#### `ensemble_auth` - `v1.3.10`
+
+ - Bump "ensemble_auth" to `1.3.10`.
+
+#### `ensemble_bluetooth` - `v1.3.10`
+
+ - Bump "ensemble_bluetooth" to `1.3.10`.
+
+#### `ensemble_wifi` - `v1.3.10`
+
+ - Bump "ensemble_wifi" to `1.3.10`.
+
+#### `ensemble_face_camera` - `v1.3.10`
+
+ - Bump "ensemble_face_camera" to `1.3.10`.
+
+#### `ensemble_connect` - `v1.3.10`
+
+ - Bump "ensemble_connect" to `1.3.10`.
+
+#### `ensemble_contacts` - `v1.3.10`
+
+ - Bump "ensemble_contacts" to `1.3.10`.
+
+#### `ensemble_location` - `v1.3.10`
+
+ - Bump "ensemble_location" to `1.3.10`.
+
+#### `ensemble_camera` - `v1.3.10`
+
+ - Bump "ensemble_camera" to `1.3.10`.
+
+#### `ensemble_deeplink` - `v1.3.10`
+
+ - Bump "ensemble_deeplink" to `1.3.10`.
+
+#### `ensemble_remote_config` - `v1.3.10`
+
+ - Bump "ensemble_remote_config" to `1.3.10`.
+
+#### `ensemble_firebase_analytics` - `v1.3.10`
+
+ - Bump "ensemble_firebase_analytics" to `1.3.10`.
+
+#### `ensemble_qr_scanner` - `v1.3.10`
+
+ - Bump "ensemble_qr_scanner" to `1.3.10`.
+
+#### `ensemble_adobe_analytics` - `v1.3.10`
+
+ - Bump "ensemble_adobe_analytics" to `1.3.10`.
+
+#### `ensemble_moengage` - `v1.3.10`
+
+ - Bump "ensemble_moengage" to `1.3.10`.
+
+#### `ensemble_bracket` - `v1.3.10`
+
+ - Bump "ensemble_bracket" to `1.3.10`.
+
+
 ## 2026-12-24
 
 ### Changes

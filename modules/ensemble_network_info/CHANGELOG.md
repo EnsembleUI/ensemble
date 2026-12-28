@@ -1,3 +1,10 @@
+## 1.3.10
+
+ - **FEAT**(network_info): improve documentation on local network permission handling for iOS and Android. ([4ac2f6e5](https://github.com/ensembleUI/ensemble/commit/4ac2f6e516aa35dfb0c8cd8ecfbaadc8de9eed41))
+ - **FEAT**(network_info): enhance local network permission request handling and documentation. ([d6a2a125](https://github.com/ensembleUI/ensemble/commit/d6a2a125a65d0ac147320459c5aff49c043b46d0))
+ - **FEAT**(network_info): update local network permission handling and documentation. ([fbbbc375](https://github.com/ensembleUI/ensemble/commit/fbbbc3759adbab4ec68bec05740fd7399e4d1300))
+ - **FEAT**(network_info): support Android 17 local network permission. ([5ddca14f](https://github.com/ensembleUI/ensemble/commit/5ddca14f586706c381d365cc62d7de38297c28e5))
+
 ## 1.3.9
 
  - Bump "ensemble_network_info" to `1.3.9`.

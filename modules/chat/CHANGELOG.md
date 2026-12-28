@@ -1,3 +1,7 @@
+## 1.3.10
+
+ - Bump "ensemble_chat" to `1.3.10`.
+
 ## 1.3.9
 
  - Bump "ensemble_chat" to `1.3.9`.
