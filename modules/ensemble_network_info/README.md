@@ -60,30 +60,53 @@ dart scripts/modules/enable_network_info.dart platform=android localNetworkPermi
 
 On Android 17, declaring it blocks local access until the user allows it, even if the app targets a lower SDK.
 
-`checkPermission` with type `localNetwork` never prompts. `requestLocalNetworkPermission` prompts only if needed:
+#### Request the permission
+
+`requestLocalNetworkPermission` prompts only if needed, so you don't have to check first:
+
+```yaml
+requestLocalNetworkPermission:
+  onAuthorized: # allowed, or not needed on this device
+    executeAction:
+      name: connectToDevice
+  onDenied: # refused
+    executeAction:
+      name: showNoAccessMessage
+  onNotDetermined: # prompt dismissed without an answer
+    executeAction:
+      name: showNoAccessMessage
+  onError: # setup problem, e.g. the manifest entry is missing
+    executeAction:
+      name: showSetupError
+```
+
+All callbacks are optional:
+
+- Without `onNotDetermined`, a dismissed prompt runs `onDenied`.
+- Without `onError`, a setup problem throws an error. It never runs `onDenied`.
+
+`event.data.status` is `granted`, `denied`, `permanentlyDenied` (only the app settings can change it), `notDetermined`, `notRequired` (iOS, web, Android 16 and lower) or `error` (details in `event.error`).
+
+#### Check the permission
+
+`checkPermission` with type `localNetwork` never prompts:
 
 ```yaml
 checkPermission:
   type: localNetwork
-  onAuthorized:
+  onAuthorized: # allowed, or not needed on this device
     executeAction:
       name: connectToDevice
-  onNotDetermined:
-    requestLocalNetworkPermission:
-      onAuthorized:
-        executeAction:
-          name: connectToDevice
-      onDenied:
-        executeAction:
-          name: showNoAccessMessage
-  onDenied:
+  onDenied: # refused, but Android can ask again
     executeAction:
       name: showNoAccessMessage
+  onNotDetermined: # not asked yet, or permanently denied
+    executeAction:
+      name: askForAccess
 ```
 
-`requestLocalNetworkPermission` returns `event.data.status`: `granted`, `denied`, `permanentlyDenied` (only the app settings can change it), `notDetermined` (prompt dismissed) or `notRequired` (iOS, web, Android 16 and lower). Setup problems run `onError`.
-
-Only a request can report `permanentlyDenied`. Android doesn't expose it, so `checkPermission` runs `onNotDetermined` in that case.
+- Only a request can report `permanentlyDenied`. Android doesn't expose it, so `checkPermission` runs `onNotDetermined` in that case.
+- `checkPermission` has no `onError`. Setup problems also run `onNotDetermined`, and it doesn't fall back to `onDenied`.
 
 ## API Reference
 
