@@ -1,3 +1,7 @@
+## 1.4.13
+
+ - Bump "ensemble_test_runner" to `1.4.13`.
+
 ## 1.4.12
 
  - Update a dependency to the latest release.
