@@ -108,11 +108,14 @@ class TestApiProviderOverlay extends HTTPAPIProvider {
     HTTPAPIProvider? delegate,
     ApiCallRecorder? recorder,
     this.stepIndexProvider,
+    this.requireMock = false,
   })  : _mocks = mocks,
         _delegate = delegate ?? HTTPAPIProvider(),
         recorder = recorder ?? ApiCallRecorder();
 
   final Map<String, MockAPIResponse> _mocks;
+  final bool requireMock;
+  String? missingMock;
   HTTPAPIProvider _delegate;
   HTTPAPIProvider get delegate => _delegate;
   final ApiCallRecorder recorder;
@@ -286,6 +289,15 @@ class TestApiProviderOverlay extends HTTPAPIProvider {
 
     final mock = _mocks[apiName];
     if (mock == null) {
+      if (requireMock) {
+        final message = 'Global action called API "$apiName" without a mock.';
+        missingMock ??= message;
+        record
+          ..error = message
+          ..completed = true
+          ..mocked = false;
+        throw StateError(message);
+      }
       final response = await _invokeLiveDelegate(
         delegate,
         context,

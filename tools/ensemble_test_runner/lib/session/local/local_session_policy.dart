@@ -12,7 +12,8 @@ class LocalSessionPolicy {
     required this.services,
     required this.harness,
     required this.permissions,
-  }) : capabilities = _capabilities(services, harness);
+    bool hasGlobalAction = false,
+  }) : capabilities = _capabilities(services, harness, hasGlobalAction);
 
   final ApplicationTestServices services;
   final EnsembleTestHarness? harness;
@@ -22,6 +23,7 @@ class LocalSessionPolicy {
   static SessionCapabilities _capabilities(
     ApplicationTestServices services,
     EnsembleTestHarness? harness,
+    bool hasGlobalAction,
   ) {
     final hasNavigation = services.navigation != null || harness != null;
     final hasApi = services.api != null || harness != null;
@@ -32,6 +34,7 @@ class LocalSessionPolicy {
         'ui',
         'quality',
         'script',
+        if (hasGlobalAction) 'globalAction',
         if (hasNavigation) 'navigation',
         if (hasApi) 'api',
         if (hasStorage) 'storage',

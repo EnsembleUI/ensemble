@@ -1,0 +1,24 @@
+{
+  "scripts": [
+    {
+      "name": "profileUtils"
+    }
+  ],
+  "actions": [
+    {
+      "name": "loadProfile"
+    },
+    {
+      "name": "readCachedProfile"
+    },
+    {
+      "name": "validateProfile"
+    },
+    {
+      "name": "fetchProfile"
+    },
+    {
+      "name": "saveProfile"
+    }
+  ]
+}

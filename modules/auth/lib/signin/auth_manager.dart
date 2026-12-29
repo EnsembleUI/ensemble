@@ -301,26 +301,41 @@ class AuthManager with UserAuthentication {
     }
   }
 
+  FirebaseApp? _getCurrentFirebaseApp() {
+    final options = _firebaseOptionsForCurrentPlatform();
+    if (customFirebaseApp != null &&
+        (options == null ||
+            SignInUtils.areFirebaseOptionsEqual(
+                customFirebaseApp!.options, options))) {
+      return customFirebaseApp;
+    }
+    if (options != null) {
+      return _matchingInitializedApp(options);
+    }
+    return _hasInitializedFirebaseApp() ? _preferredInitializedApp() : null;
+  }
+
   Future<FirebaseApp> _initializeFirebaseSignIn() async {
     final options = _firebaseOptionsForCurrentPlatform();
-    final matchingApp =
-        options == null ? null : _matchingInitializedApp(options);
-    // The Ensemble studio id is only needed as a name when we have to create
-    // a second FirebaseApp. Native startup and Firestore may already have one.
-    final String? ensembleAppId = options != null && matchingApp == null
-        ? await SignInUtils.getAppIdFromYaml()
-        : null;
+    final existingApp = _getCurrentFirebaseApp();
+    if (existingApp != null) {
+      customFirebaseApp = existingApp;
+      return existingApp;
+    }
 
+    final ensembleAppId = options == null
+        ? null
+        : await SignInUtils.getAppIdFromYaml();
     final plan = SignInUtils.planFirebaseSignIn(
       hasPlatformOptions: options != null,
-      hasMatchingInitializedApp: matchingApp != null,
+      hasMatchingInitializedApp: false,
       hasAnyInitializedApp: _hasInitializedFirebaseApp(),
       ensembleAppId: ensembleAppId,
     );
 
     switch (plan) {
       case FirebaseSignInPlan.useExistingApp:
-        return matchingApp ?? _preferredInitializedApp();
+        return _preferredInitializedApp();
       case FirebaseSignInPlan.createNamedApp:
         return Firebase.initializeApp(
           name: ensembleAppId!,
@@ -386,8 +401,7 @@ class AuthManager with UserAuthentication {
       // Storage can outlive the Firebase session — confirm Auth still has a user.
       if (user.provider == SignInProvider.firebase ||
           (user.provider == null && user.client == null)) {
-        final app = customFirebaseApp ??
-            (Firebase.apps.isNotEmpty ? Firebase.apps.first : null);
+        final app = _getCurrentFirebaseApp();
         if (app == null ||
             FirebaseAuth.instanceFor(app: app).currentUser == null) {
           return null;
@@ -395,6 +409,28 @@ class AuthManager with UserAuthentication {
       }
     }
     return user;
+  }
+
+  Future<String?> getSignedInIdToken(AuthenticatedUser user) async {
+    if (user.provider != SignInProvider.firebase &&
+        !(user.provider == null && user.client == null)) {
+      return null;
+    }
+
+    final app = _getCurrentFirebaseApp();
+    final firebaseUser =
+        app == null ? null : FirebaseAuth.instanceFor(app: app).currentUser;
+    return getIdTokenForUser(user, firebaseUser);
+  }
+
+  @visibleForTesting
+  static Future<String?> getIdTokenForUser(
+      AuthenticatedUser user, User? firebaseUser) {
+    if (firebaseUser == null ||
+        (user.client == null && user.id != firebaseUser.uid)) {
+      return Future.value(null);
+    }
+    return firebaseUser.getIdToken();
   }
 
   Future<AuthenticatedUser?> _getSignedInUserFromGoogle(
@@ -555,6 +591,11 @@ class AuthContextManagerImpl with Invokable implements AuthContextManager {
   @override
   Future<AuthenticatedUser?> getSignedInUser() {
     return AuthManager().getSignedInUser();
+  }
+
+  @override
+  Future<String?> getSignedInIdToken(AuthenticatedUser user) {
+    return AuthManager().getSignedInIdToken(user);
   }
 
   /// this method is exposed to the main module

@@ -63,6 +63,7 @@ class TestMockResolver {
 
   static Future<TestMocks> mergedMocksFor({
     required String assetPath,
+    String? testId,
     List<String> suiteMockFiles = const [],
     Map<String, dynamic> suiteInlineMocks = const {},
     required List<String> mockFiles,
@@ -70,43 +71,55 @@ class TestMockResolver {
     required AssetStringLoader assetLoader,
   }) async {
     final raw = <String, Map<String, dynamic>>{};
-    for (final file in suiteMockFiles) {
-      await _mergeMockFile(
+    final actions = <String, Map<String, dynamic>>{};
+    try {
+      for (final file in suiteMockFiles) {
+        await _mergeMockFile(
+          into: raw,
+          actions: actions,
+          fromAssetPath: assetPath,
+          mockFilePath: file,
+          assetLoader: assetLoader,
+        );
+      }
+      await _mergeInlineMocks(
         into: raw,
+        actions: actions,
+        inlineMocks: suiteInlineMocks,
+        sourceLabel: 'tests/config.yaml',
         fromAssetPath: assetPath,
-        mockFilePath: file,
         assetLoader: assetLoader,
       );
-    }
-    await _mergeInlineMocks(
-      into: raw,
-      inlineMocks: suiteInlineMocks,
-      sourceLabel: 'tests/config.yaml',
-      fromAssetPath: assetPath,
-      assetLoader: assetLoader,
-    );
-    for (final file in mockFiles) {
-      await _mergeMockFile(
+      for (final file in mockFiles) {
+        await _mergeMockFile(
+          into: raw,
+          actions: actions,
+          fromAssetPath: assetPath,
+          mockFilePath: file,
+          assetLoader: assetLoader,
+        );
+      }
+      await _mergeInlineMocks(
         into: raw,
+        actions: actions,
+        inlineMocks: inlineMocks,
+        sourceLabel: assetPath,
         fromAssetPath: assetPath,
-        mockFilePath: file,
         assetLoader: assetLoader,
       );
+      return TestMocks(
+        apis: MockComposition.toMockApis(raw, sourceLabel: assetPath),
+        actions: actions,
+      );
+    } on EnsembleTestFailure catch (e) {
+      if (testId == null) rethrow;
+      throw EnsembleTestFailure('$testId: ${e.message}');
     }
-    await _mergeInlineMocks(
-      into: raw,
-      inlineMocks: inlineMocks,
-      sourceLabel: assetPath,
-      fromAssetPath: assetPath,
-      assetLoader: assetLoader,
-    );
-    return TestMocks(
-      apis: MockComposition.toMockApis(raw, sourceLabel: assetPath),
-    );
   }
 
   static Future<void> _mergeMockFile({
     required Map<String, Map<String, dynamic>> into,
+    required Map<String, Map<String, dynamic>> actions,
     required String fromAssetPath,
     required String mockFilePath,
     required AssetStringLoader assetLoader,
@@ -117,6 +130,7 @@ class TestMockResolver {
         mockFilePath: mockFilePath,
         assetLoader: assetLoader,
         resolveAssetPath: _resolveMockAssetPath,
+        actionMocks: actions,
       );
       MockComposition.mergeApiMaps(
         into,
@@ -132,6 +146,7 @@ class TestMockResolver {
 
   static Future<void> _mergeInlineMocks({
     required Map<String, Map<String, dynamic>> into,
+    required Map<String, Map<String, dynamic>> actions,
     required Map<String, dynamic> inlineMocks,
     required String sourceLabel,
     required String fromAssetPath,
@@ -149,6 +164,7 @@ class TestMockResolver {
         testAssetPath: fromAssetPath,
         assetLoader: assetLoader,
         resolveAssetPath: _resolveMockAssetPath,
+        actionMocks: actions,
       );
       MockComposition.mergeApiMaps(
         into,
@@ -160,6 +176,12 @@ class TestMockResolver {
 
     final incoming = <String, Map<String, dynamic>>{};
     for (final entry in inlineMocks.entries) {
+      if (entry.key == 'actions' &&
+          MockComposition.isActionMockGroup(entry.value)) {
+        MockComposition.mergeActionMocks(
+            actions, entry.value as Map, sourceLabel);
+        continue;
+      }
       if (entry.value is! Map) {
         throw EnsembleTestFailure(
           'Mock for API "${entry.key}" in "$sourceLabel" must be a map',

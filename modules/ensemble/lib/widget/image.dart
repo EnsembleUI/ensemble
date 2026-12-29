@@ -1,11 +1,15 @@
 import 'dart:io' as io;
+import 'dart:ui' as ui;
 
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:ensemble/action/haptic_action.dart';
 import 'package:ensemble/framework/action.dart';
+import 'package:ensemble/framework/cdn_asset_cache.dart';
 import 'package:ensemble/framework/data_context.dart';
 import 'package:ensemble/framework/event.dart';
 import 'package:ensemble/framework/extensions.dart';
+import 'package:ensemble/framework/tv/apple_tv.dart';
+import 'package:ensemble/framework/tv/apple_tv_cache_info_repository.dart';
 import 'package:ensemble/framework/widget/colored_box_placeholder.dart';
 import 'package:ensemble/framework/widget/widget.dart';
 import 'package:ensemble/screen_controller.dart';
@@ -43,8 +47,11 @@ class EnsembleImage extends StatefulWidget
       'fit': () => _controller.fit,
       'resizedWidth': () => _controller.resizedWidth,
       'resizedHeight': () => _controller.resizedHeight,
+      'blur': () => _controller.blur,
       'filterQuality': () => _controller.filterQuality?.name,
       'placeholderColor': () => _controller.placeholderColor,
+      'fadeInDuration': () => _controller.fadeInDuration?.inMilliseconds,
+      'fadeOutDuration': () => _controller.fadeOutDuration?.inMilliseconds,
       'colorFilter': () =>
           _controller.colorFilter?.toString() ?? 'null',
       'headers': () => _controller.headers,
@@ -63,14 +70,23 @@ class EnsembleImage extends StatefulWidget
           _controller.cache = Utils.getBool(value, fallback: true),
       'source': (value) => _controller.source = value,
       'fit': (value) => _controller.fit = Utils.getBoxFit(value),
-      'resizedWidth': (width) => _controller.resizedWidth =
-          Utils.optionalInt(width, min: 0, max: 2000),
-      'resizedHeight': (height) => _controller.resizedHeight =
-          Utils.optionalInt(height, min: 0, max: 2000),
+      // No upper limit: a value above 2000 used to be dropped (falling back to
+      // the 800px default), which made 4K screens blurry. Images are never
+      // decoded larger than their original size, so a big value is safe.
+      // 0 is not a valid decode size, so it means "not set".
+      'resizedWidth': (width) =>
+          _controller.resizedWidth = Utils.optionalInt(width, min: 1),
+      'resizedHeight': (height) =>
+          _controller.resizedHeight = Utils.optionalInt(height, min: 1),
       'filterQuality': (value) =>
           _controller.filterQuality = FilterQuality.values.from(value),
+      'blur': (value) => _controller.blur = Utils.optionalDouble(value, min: 0),
       'placeholderColor': (value) =>
           _controller.placeholderColor = Utils.getColor(value),
+      'fadeInDuration': (value) =>
+          _controller.fadeInDuration = Utils.getDurationMs(value),
+      'fadeOutDuration': (value) =>
+          _controller.fadeOutDuration = Utils.getDurationMs(value),
       'loadingWidget': (widget) => _controller.loadingWidget = widget,
       'fallback': (widget) => _controller.fallback = widget,
       'onTap': (funcDefinition) => _controller.onTap =
@@ -109,6 +125,14 @@ class ImageController extends BoxController {
   // resizedWidth or resizedHeight but not both so the aspect ratio is maintained
   int? resizedWidth;
   int? resizedHeight;
+  // Gaussian blur sigma in logical pixels.
+  double? blur;
+
+  // How long a network image fades in once loaded, and how long its
+  // placeholder fades out. Null keeps CachedNetworkImage's defaults
+  // (500 ms and 1000 ms). 0 shows the image at once.
+  Duration? fadeInDuration;
+  Duration? fadeOutDuration;
 
   // How the image is sampled when drawn at a different size than its decoded
   // size. Null keeps each image type's existing default (low for network
@@ -121,6 +145,11 @@ class ImageController extends BoxController {
 }
 
 class ImageState extends EWidgetState<EnsembleImage> {
+  // The CDN asset cache download this image waits for, so the same file isn't
+  // also downloaded over the network. Kept so rebuilds don't restart the wait.
+  String? _cdnAssetName;
+  Future<io.File?>? _cdnAssetDownload;
+
   @override
   Widget buildWidget(BuildContext context) {
     Widget image;
@@ -150,6 +179,38 @@ class ImageState extends EWidgetState<EnsembleImage> {
           loadingWidget: loadingWidget,
         );
       }
+    }
+
+    final blur = widget._controller.blur;
+    if (blur != null && blur > 0) {
+      final blurred = ImageFiltered(
+        imageFilter: ui.ImageFilter.blur(sigmaX: blur, sigmaY: blur),
+        child: image,
+      );
+      // Impeller fades a blur at its edges, so when the box size is known,
+      // draw it 3 sigma larger on each side and clip back to the box.
+      final width = widget._controller.width;
+      final height = widget._controller.height;
+      image = ClipRect(
+        child: LayoutBuilder(builder: (context, constraints) {
+          final size = constraints.isTight
+              ? constraints.biggest
+              : width != null && height != null
+                  ? Size(width.toDouble(), height.toDouble())
+                  : null;
+          if (size == null) return blurred;
+          return SizedBox.fromSize(
+            size: size,
+            child: OverflowBox(
+              minWidth: size.width + blur * 6,
+              maxWidth: size.width + blur * 6,
+              minHeight: size.height + blur * 6,
+              maxHeight: size.height + blur * 6,
+              child: blurred,
+            ),
+          );
+        }),
+      );
     }
 
     Widget rtn = BoxWrapper(
@@ -190,6 +251,30 @@ class ImageState extends EWidgetState<EnsembleImage> {
         );
     }
     return rtn;
+  }
+
+  Widget _buildLocalAsset(String assetName, BoxFit? fit) {
+    return Image.asset(Utils.getLocalAssetFullPath(assetName),
+        width: widget._controller.width?.toDouble(),
+        height: widget._controller.height?.toDouble(),
+        cacheWidth: widget._controller.resizedWidth,
+        cacheHeight: widget._controller.resizedHeight,
+        fit: fit,
+        filterQuality: widget._controller.filterQuality ?? FilterQuality.medium,
+        errorBuilder: (context, error, stacktrace) => errorFallback());
+  }
+
+  /// The CDN asset cache download for [assetName], or null if it isn't a CDN
+  /// asset (or the cache is unavailable, e.g. on web).
+  Future<io.File?>? _pendingCdnAsset(String assetName) {
+    if (assetName.isEmpty || !CdnAssetCache.instance.isEligible(assetName)) {
+      return null;
+    }
+    if (_cdnAssetName != assetName) {
+      _cdnAssetName = assetName;
+      _cdnAssetDownload = CdnAssetCache.instance.resolve(assetName);
+    }
+    return _cdnAssetDownload;
   }
 
   /// Evaluate headers using DataContext
@@ -279,13 +364,7 @@ class ImageState extends EWidgetState<EnsembleImage> {
       // If the asset is available locally, then use local path
       String assetName = Utils.getAssetName(source);
       if (Utils.isAssetAvailableLocally(assetName)) {
-        return Image.asset(Utils.getLocalAssetFullPath(assetName),
-            width: widget._controller.width?.toDouble(),
-            height: widget._controller.height?.toDouble(),
-            fit: fit,
-            filterQuality:
-                widget._controller.filterQuality ?? FilterQuality.medium,
-            errorBuilder: (context, error, stacktrace) => errorFallback());
+        return _buildLocalAsset(assetName, fit);
       }
       int? cachedWidth = widget._controller.resizedWidth;
       int? cachedHeight = widget._controller.resizedHeight;
@@ -308,6 +387,10 @@ class ImageState extends EWidgetState<EnsembleImage> {
           memCacheWidth: cachedWidth,
           memCacheHeight: cachedHeight,
           filterQuality: widget._controller.filterQuality ?? FilterQuality.low,
+          fadeInDuration: widget._controller.fadeInDuration ??
+              const Duration(milliseconds: 500),
+          fadeOutDuration: widget._controller.fadeOutDuration ??
+              const Duration(milliseconds: 1000),
           cacheManager: EnsembleImageCacheManager.instanceFor(
             allowRedirect: widget._controller.allowRedirect,
           ),
@@ -317,22 +400,47 @@ class ImageState extends EWidgetState<EnsembleImage> {
         );
       }
 
-      return (!widget.controller.cache)
-          ? FutureBuilder(
-              future: fetch(widget.controller.source),
-              initialData: widget._controller.source,
-              builder: (context, AsyncSnapshot snapshot) {
-                if (snapshot.connectionState == ConnectionState.done) {
-                  if (snapshot.hasData) {
-                    return cacheImage(snapshot.data!);
-                  } else {
-                    return cacheImage(widget.controller.source);
-                  }
+      Widget networkImage() {
+        if (widget.controller.cache) {
+          return cacheImage(widget._controller.source);
+        }
+        return FutureBuilder(
+            future: fetch(widget.controller.source),
+            initialData: widget._controller.source,
+            builder: (context, AsyncSnapshot snapshot) {
+              if (snapshot.connectionState == ConnectionState.done) {
+                if (snapshot.hasData) {
+                  return cacheImage(snapshot.data!);
                 } else {
-                  return _buildLoadingPlaceholder(loadingWidget: loadingWidget);
+                  return cacheImage(widget.controller.source);
                 }
-              })
-          : cacheImage(widget._controller.source);
+              } else {
+                return _buildLoadingPlaceholder(loadingWidget: loadingWidget);
+              }
+            });
+      }
+
+      // A CDN asset that isn't cached yet is being downloaded into the CDN
+      // asset cache (started by isAssetAvailableLocally). Wait for that
+      // download rather than fetching the same file again over the network.
+      final cdnDownload = _pendingCdnAsset(assetName);
+      if (cdnDownload != null) {
+        return FutureBuilder<io.File?>(
+          future: cdnDownload,
+          builder: (context, snapshot) {
+            if (snapshot.connectionState != ConnectionState.done) {
+              return _buildLoadingPlaceholder(loadingWidget: loadingWidget);
+            }
+            if (snapshot.data != null) {
+              return _buildLocalAsset(assetName, fit);
+            }
+            // The CDN download failed: load from the network as before.
+            return networkImage();
+          },
+        );
+      }
+
+      return networkImage();
     } else if (Utils.isMemoryPath(widget._controller.source)) {
       return kIsWeb
           ? Image.network(widget._controller.source,
@@ -356,6 +464,8 @@ class ImageState extends EWidgetState<EnsembleImage> {
       return Image.asset(Utils.getLocalAssetFullPath(widget._controller.source),
           width: widget._controller.width?.toDouble(),
           height: widget._controller.height?.toDouble(),
+          cacheWidth: widget._controller.resizedWidth,
+          cacheHeight: widget._controller.resizedHeight,
           fit: fit,
           filterQuality:
               widget._controller.filterQuality ?? FilterQuality.medium,
@@ -527,6 +637,11 @@ class EnsembleImageCacheManager {
 
   static CacheManager get instance => instanceFor();
 
+  /// For image widgets that get no cache manager from their caller. Null
+  /// keeps the package default; on Apple TV that default can't open its
+  /// database, so [instance] is used there.
+  static BaseCacheManager? get forPlatform => isAppleTV ? instance : null;
+
   static CacheManager instanceFor({bool allowRedirect = true}) {
     return _instances.putIfAbsent(
       allowRedirect,
@@ -536,19 +651,28 @@ class EnsembleImageCacheManager {
 
   static CacheManager _createCacheManager({required bool allowRedirect}) {
     final config = ImageCacheConfig();
-    return allowRedirect
-        ? CacheManager(Config(
-            key,
-            stalePeriod: Duration(minutes: config.stalePeriodMinutes),
+    final cacheKey = allowRedirect ? key : '${key}_no_redirect';
+    final stalePeriod = Duration(minutes: config.stalePeriodMinutes);
+    // Same as the package default when redirects are allowed.
+    final fileService = allowRedirect
+        ? HttpFileService()
+        : HttpFileService(httpClient: RedirectBlockingHttpClient());
+    // Config's repo can't be passed as null (non-null in its stub), so the
+    // package default is selected by leaving the argument out.
+    final repo = AppleTVCacheInfoRepository.forPlatform(cacheKey);
+    return CacheManager(repo == null
+        ? Config(
+            cacheKey,
+            stalePeriod: stalePeriod,
             maxNrOfCacheObjects: config.maxObjects,
-          ))
-        : CacheManager(Config(
-            '${key}_no_redirect',
-            stalePeriod: Duration(minutes: config.stalePeriodMinutes),
+            fileService: fileService,
+          )
+        : Config(
+            cacheKey,
+            stalePeriod: stalePeriod,
             maxNrOfCacheObjects: config.maxObjects,
-            fileService: HttpFileService(
-              httpClient: RedirectBlockingHttpClient(),
-            ),
+            fileService: fileService,
+            repo: repo,
           ));
   }
 

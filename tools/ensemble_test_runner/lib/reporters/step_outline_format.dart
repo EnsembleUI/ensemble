@@ -15,6 +15,10 @@ String formatStepBrief(TestStep step) {
   final type = step.type;
   final args = step.args;
 
+  if (type == 'expectFunctionResult') {
+    return '$type(${args['function']})';
+  }
+
   if (type == 'optional' && step.nestedSteps.length == 1) {
     return '$type(${formatStepBrief(step.nestedSteps.single)})';
   }

@@ -335,8 +335,8 @@ Future<void> main(List<String> args) async {
     'waitForApi': step(
       'wait',
       'core',
-      'apiName',
-      'Wait until N calls to the named API complete',
+      'apiWait',
+      'Wait until N calls to the named API complete successfully',
       example: const {'name': 'login', 'times': 1, 'timeoutMs': 5000},
       waitKind: 'api',
       requiredCapabilities: const ['api'],
@@ -573,6 +573,30 @@ Future<void> main(List<String> args) async {
       'Clear recorded API call history',
       handlerKey: 'environment.resetApiCalls',
       requiredCapabilities: const ['api'],
+    ),
+    'expectActionCalled': step(
+      'actionAssertion',
+      'core',
+      'actionCalled',
+      'Assert a nested global action was called with matching inputs',
+      example: const {'name': 'validateProfile', 'times': 1},
+      handlerKey: 'assertion.actionCalled',
+    ),
+    'expectActionNotCalled': step(
+      'actionAssertion',
+      'core',
+      'actionNotCalled',
+      'Assert no nested global action call matches the given inputs',
+      example: const {'name': 'fetchProfile'},
+      handlerKey: 'assertion.actionNotCalled',
+    ),
+    'expectActionEvent': step(
+      'actionAssertion',
+      'core',
+      'actionEvent',
+      'Assert the target global action emitted an event',
+      example: const {'name': 'onSuccess'},
+      handlerKey: 'assertion.actionEvent',
     ),
     'expectApiCalled': step(
       'apiAssertion',
@@ -829,6 +853,7 @@ Future<void> main(List<String> args) async {
         'uiAssertion' ||
         'valueAssertion' ||
         'listAssertion' ||
+        'actionAssertion' ||
         'apiAssertion' ||
         'quality' =>
           'assertion',

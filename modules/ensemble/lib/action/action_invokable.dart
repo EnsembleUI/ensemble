@@ -58,6 +58,7 @@ abstract class ActionInvokable with Invokable {
       ActionType.getNetworkInfo,
       ActionType.connectToWifi,
       ActionType.checkPermission,
+      ActionType.requestLocalNetworkPermission,
       ActionType.sendVerificationCode,
       ActionType.validateVerificationCode,
       ActionType.resendVerificationCode,

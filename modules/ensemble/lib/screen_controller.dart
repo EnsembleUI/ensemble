@@ -2,6 +2,7 @@
 
 import 'dart:async';
 
+import 'package:ensemble/action/action_execution_interceptor.dart';
 import 'package:ensemble/action/face_camera_actions.dart';
 import 'package:ensemble/action/invoke_api_action.dart';
 import 'package:ensemble/action/navigation_action.dart';
@@ -20,6 +21,7 @@ import 'package:ensemble/framework/stub/camera_manager.dart';
 import 'package:ensemble/framework/stub/face_camera_manager.dart';
 import 'package:ensemble/framework/theme/theme_loader.dart';
 import 'package:ensemble/framework/theme_manager.dart';
+import 'package:ensemble/framework/tv/apple_tv_scroll.dart';
 import 'package:ensemble/framework/tv/tv_focus_provider.dart';
 import 'package:ensemble/framework/view/data_scope_widget.dart';
 import 'package:ensemble/framework/view/page.dart' as ensemble;
@@ -75,6 +77,9 @@ class ScreenController {
 
   /// get the ScopeManager given the context
   ScopeManager? getScopeManager(BuildContext context) {
+    final executionScope = ActionExecutionInterceptor.current?.currentScope;
+    if (executionScope != null) return executionScope;
+
     // get the current scope of the widget that invoked this. It gives us
     // the data context to evaluate expression
     ScopeManager? scopeManager = DataScopeWidget.getScope(context);
@@ -188,17 +193,19 @@ class ScreenController {
       BuildContext context, ScopeManager scopeManager, EnsembleAction action,
       {EnsembleEvent? event}) {
     return runZoned(
-      () => nowExecuteAction(
-          context, action, scopeManager.pageData.apiMap, scopeManager,
-          event: event),
+      () => nowExecuteAction(context, action, scopeManager, event: event),
       zoneValues: {_executionScopeZoneKey: scopeManager},
     );
   }
 
   /// internally execute an Action
   Future<void> nowExecuteAction(BuildContext context, EnsembleAction action,
-      Map<String, YamlMap>? apiMap, ScopeManager providedScopeManager,
+      ScopeManager providedScopeManager,
       {EnsembleEvent? event}) async {
+    // Resolve APIs from the executing scope so action/widget overlays remain
+    // available to asynchronous callbacks after the initial dispatch returns.
+    final scopedApiMap = providedScopeManager.resolveApiMap();
+
     // create a new ephemeral scope to append common data.
     // ScopeManager scopeManager =
     //     providedScopeManager.createChildScope(ephemeral: true);
@@ -229,6 +236,24 @@ class ScreenController {
       context = scopeManager.dataContext.buildContext;
     }
 
+    final interceptor = ActionExecutionInterceptor.current;
+    if (interceptor != null) {
+      return runZoned(
+        () => interceptor.dispatch(
+            context,
+            scopeManager,
+            action,
+            () => _execute(context, action, scopedApiMap, scopeManager,
+                isolated: true)),
+        zoneValues: {_executionScopeZoneKey: scopeManager},
+      );
+    }
+    return _execute(context, action, scopedApiMap, scopeManager);
+  }
+
+  Future<void> _execute(BuildContext context, EnsembleAction action,
+      Map<String, YamlMap>? apiMap, ScopeManager scopeManager,
+      {bool isolated = false}) async {
     // Automatically configure and resolve styles for actions that use HasStyles
     EnsembleThemeManager().applyActionStyles(context, scopeManager, action);
 
@@ -600,7 +625,8 @@ class ScreenController {
     }
     // catch-all. All Actions should just be using this
     else {
-      action.execute(context, scopeManager);
+      final execution = action.execute(context, scopeManager);
+      if (isolated) await execution;
     }
   }
 
@@ -810,6 +836,8 @@ class ScreenController {
           child: screenWidget,
         );
       }
+      // Same for scrolling: the host app's scroll behavior would apply.
+      screenWidget = withAppleTVScrollBehavior(screenWidget);
     }
 
     Map<String, dynamic>? defaultTransitionOptions =

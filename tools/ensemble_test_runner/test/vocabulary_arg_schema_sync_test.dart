@@ -43,6 +43,15 @@ void main() {
     }
   });
 
+  test('function result name accepts scenario placeholders as one string', () {
+    final schema =
+        TestStepRegistry.entries['expectFunctionResult']!.argKind.jsonSchema;
+    expect(
+      (schema['properties'] as Map)['function'],
+      {'type': 'string'},
+    );
+  });
+
   test('timeout metadata stays aligned across registry and generated schema',
       () {
     final expectTextEntry = TestStepRegistry.entries['expectText']!;

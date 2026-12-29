@@ -305,7 +305,7 @@ class ViewUtil {
     // create a new Scope (for our custom widget) and add to the parent
     ScopeManager customScope = scopeNode.scope.createChildScope(
         childImportedCode: customModel.importedCode,
-        mergedApiMap: customModel.apiMap);
+        localApiMap: customModel.apiMap);
     ScopeNode customScopeNode = ScopeNode(customScope);
     scopeNode.addChild(customScopeNode);
 
@@ -327,10 +327,9 @@ class ViewUtil {
     }
 
     // add all the widget API names to our context as Invokable
-    customModel.apiMap?.forEach((key, value) {
-      if (!customScope.dataContext.hasContext(key)) {
-        customScope.dataContext.addInvokableContext(key, APIResponse());
-      }
+    customModel.apiMap?.forEach((key, _) {
+      // A widget API shadows same-named parent APIs and their response bindings.
+      customScope.dataContext.addInvokableContext(key, APIResponse());
     });
 
     // execute Global JavaScript code if present

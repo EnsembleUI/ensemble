@@ -219,6 +219,13 @@ export const modules: Script[] = [
         platform: ['ios'],
         type: 'text',
       },
+      {
+        key: 'localNetworkPermission',
+        question:
+          'Does your app connect to devices on the local network and target Android SDK 37+? (true/false): ',
+        platform: ['android'],
+        type: 'text',
+      },
     ],
   },
   {

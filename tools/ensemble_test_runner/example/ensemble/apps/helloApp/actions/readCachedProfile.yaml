@@ -1,0 +1,8 @@
+Action:
+  events:
+    onSuccess: {}
+    onError: {}
+  body:
+    dispatchEvent:
+      onSuccess:
+        data: {displayName: demo, locale: fixture-only}

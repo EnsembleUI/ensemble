@@ -9,6 +9,7 @@ import 'package:ensemble_test_runner/actions/extended_step_handlers.dart';
 import 'package:ensemble_test_runner/actions/navigation_waiter.dart';
 import 'package:ensemble/widget/lottie/lottie.dart';
 import 'package:ensemble/framework/screen_tracker.dart';
+import 'package:ensemble_test_runner/runner/global_action_runtime.dart';
 import 'package:ensemble_test_runner/runner/debug_artifact_logs.dart';
 import 'package:ensemble_test_runner/runner/failure_observer_capture.dart';
 import 'package:ensemble_test_runner/runner/live_async_call.dart';
@@ -204,7 +205,8 @@ const coveredAssertionDomains = {
   'api',
   'storage',
   'script',
-  'quality'
+  'quality',
+  'globalAction',
 };
 
 const runtimeSteps = {
@@ -276,6 +278,17 @@ class BenchmarkFixtures {
         const EnsembleTestCase(id: 'benchmark', steps: []),
         config: EnsembleTestConfig(
             screenshots: ScreenshotConfig(enabled: screenshots)));
+    if (TestStepRegistry.entries[step]?.category ==
+        TestStepCategory.actionAssertion) {
+      context.globalActionRuntime = GlobalActionRuntime()
+        ..calls.add({
+          'name': 'validateProfile',
+          'inputs': {},
+          'caller': 'login',
+          'mocked': true
+        })
+        ..events.add({'name': 'onSuccess', 'data': {}});
+    }
     if (step == 'expectConsoleLog')
       context.runtime.consoleLogs
           .add(context.runtime.formatConsoleLine('Screen loaded'));
@@ -346,7 +359,7 @@ class BenchmarkFixtures {
       target,
       const SizedBox(key: ValueKey('emptyList')),
       const Text('Welcome', key: ValueKey('title')),
-      const Text('password', key: ValueKey('secret')),
+      const Text('locale', key: ValueKey('secret')),
       for (var i = 0; i < nodes; i++)
         SizedBox(
             height: 18,
@@ -1727,6 +1740,9 @@ List<BenchmarkCase> buildCases(BenchmarkFixtures f, {String mode = 'widget'}) {
         args['url'] = 'http://127.0.0.1:${f.server!.port}/';
       final parsed = EnsembleTestParser.parseString(jsonEncode({
         'id': 'step_fixture',
+        if (TestStepRegistry.entries[name]!.category ==
+            TestStepCategory.actionAssertion)
+          'action': {'name': 'login'},
         'steps': [
           {name: args}
         ]
@@ -2655,6 +2671,7 @@ String _serviceForStep(String name) =>
       TestStepCategory.uiAssertion ||
       TestStepCategory.valueAssertion ||
       TestStepCategory.listAssertion ||
+      TestStepCategory.actionAssertion ||
       TestStepCategory.apiAssertion ||
       TestStepCategory.quality =>
         'assertion',
@@ -2670,6 +2687,8 @@ Map<String, dynamic> stepArgs(String name) {
       Map<String, dynamic>.from(TestStepRegistry.entries[name]!.example);
   if (args.containsKey('id')) args['id'] = 'target';
   if (args.containsKey('itemId')) args['itemId'] = 'target';
+  if (TestStepRegistry.entries[name]!.category ==
+      TestStepCategory.actionAssertion) return args;
   args['timeoutMs'] = 20;
   switch (name) {
     case 'wait':

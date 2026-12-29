@@ -62,7 +62,7 @@ class TestStepWidgetActions {
       // Keep already-visible labels at their current scroll position. Calling
       // ensureVisible unconditionally can scroll a nested screen and rebuild a
       // TabBar between resolving its label and delivering the tap, so the tap
-      // lands on a stale/off-target position (seen in live KPN tab flows).
+      // lands on a stale/off-target position (seen during live tab transitions).
       var hitTestable = finder.hitTestable();
       Offset? tapPosition;
       if (hitTestable.evaluate().isEmpty) {

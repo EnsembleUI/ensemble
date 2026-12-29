@@ -1,0 +1,41 @@
+Action:
+  events:
+    onSuccess: {}
+    onError: {}
+  body:
+    executeAction:
+      name: readCachedProfile
+      events:
+        onSuccess:
+          executeAction:
+            name: validateProfile
+            inputs:
+              displayName: ${event.data.displayName}
+              locale: ${event.data.locale}
+            events:
+              onSuccess:
+                dispatchEvent:
+                  onSuccess: {}
+              onError:
+                dispatchEvent:
+                  onError:
+                    data: {reason: invalid_profile}
+        onError:
+          executeAction:
+            name: fetchProfile
+            events:
+              onSuccess:
+                executeAction:
+                  name: saveProfile
+                  inputs:
+                    displayName: ${event.data.displayName}
+                    locale: ${event.data.locale}
+                  events:
+                    onSuccess:
+                      dispatchEvent:
+                        onSuccess: {}
+              onError:
+                dispatchEvent:
+                  onError:
+                    data:
+                      reason: ${event.data.reason}

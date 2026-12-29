@@ -4,7 +4,7 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:ensemble/framework/widget/colored_box_placeholder.dart';
 import 'package:ensemble/widget/avatar.dart';
 import 'package:ensemble/widget/image.dart';
-import 'package:flutter/painting.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 
@@ -143,5 +143,119 @@ void main() {
     await tester.pumpWidget(TestUtils.wrapTestWidgetWithScope(image));
 
     expect(find.byType(ColoredBoxPlaceholder), findsOneWidget);
+  });
+
+  group('resizedWidth / resizedHeight on bundled images', () {
+    const assetSource = 'assets/images/img_placeholder.png';
+
+    Image outerImage(WidgetTester tester) =>
+        tester.widgetList<Image>(find.byType(Image)).first;
+
+    testWidgets('not set: decoded at full size', (tester) async {
+      final image = EnsembleImage()..setProperty('source', assetSource);
+      await tester.pumpWidget(TestUtils.wrapTestWidgetWithScope(image));
+      expect(outerImage(tester).image, isA<AssetImage>());
+    });
+
+    testWidgets('set: decoded at that size, never upscaled', (tester) async {
+      final image = EnsembleImage()
+        ..setProperty('source', assetSource)
+        ..setProperty('resizedWidth', 1920);
+      await tester.pumpWidget(TestUtils.wrapTestWidgetWithScope(image));
+      final provider = outerImage(tester).image as ResizeImage;
+      expect(provider.width, 1920);
+      expect(provider.height, isNull);
+      expect(provider.allowUpscaling, isFalse);
+    });
+
+    test('values above 2000 are kept, 0 means not set', () {
+      final image = EnsembleImage()..setProperty('resizedWidth', 3840);
+      expect(image.controller.resizedWidth, 3840);
+      image.setProperty('resizedWidth', 0);
+      expect(image.controller.resizedWidth, isNull);
+    });
+  });
+
+  group('blur', () {
+    const networkSource = 'https://example.com/logo.png';
+
+    test('Image parses blur and ignores invalid values', () {
+      final image = EnsembleImage();
+      expect(image.controller.blur, isNull);
+
+      image.setProperty('blur', 12);
+      expect(image.controller.blur, 12);
+      expect(image.getters()['blur']?.call(), 12);
+
+      image.setProperty('blur', -1);
+      expect(image.controller.blur, isNull);
+
+      image.setProperty('blur', 'invalid');
+      expect(image.controller.blur, isNull);
+    });
+
+    testWidgets('blur keeps the image size and can be removed at runtime',
+        (tester) async {
+      final image = EnsembleImage()
+        ..setProperty('source', networkSource)
+        ..setProperty('width', 100)
+        ..setProperty('height', 80);
+
+      await tester.pumpWidget(
+          TestUtils.wrapTestWidgetWithScope(Center(child: image)));
+      final size = tester.getSize(find.byType(EnsembleImage));
+
+      image.setProperty('blur', 10);
+      await tester.pump();
+      expect(find.byType(ImageFiltered), findsOneWidget);
+      expect(tester.getSize(find.byType(EnsembleImage)), size);
+
+      image.setProperty('blur', 0);
+      await tester.pump();
+      expect(find.byType(ImageFiltered), findsNothing);
+    });
+  });
+
+  group('fade durations', () {
+    const networkSource = 'https://example.com/logo.png';
+
+    testWidgets('not set: CachedNetworkImage defaults are kept',
+        (tester) async {
+      final image = EnsembleImage();
+      image.setProperty('source', networkSource);
+      expect(image.getters()['fadeInDuration']?.call(), isNull);
+
+      await tester.pumpWidget(TestUtils.wrapTestWidgetWithScope(image));
+
+      final cached =
+          tester.widget<CachedNetworkImage>(find.byType(CachedNetworkImage));
+      expect(cached.fadeInDuration, const Duration(milliseconds: 500));
+      expect(cached.fadeOutDuration, const Duration(milliseconds: 1000));
+    });
+
+    testWidgets('set: applied in milliseconds, 0 shows the image at once',
+        (tester) async {
+      final image = EnsembleImage();
+      image.setProperty('source', networkSource);
+      image.setProperty('fadeInDuration', 0);
+      image.setProperty('fadeOutDuration', 150);
+      expect(image.getters()['fadeInDuration']?.call(), 0);
+      expect(image.getters()['fadeOutDuration']?.call(), 150);
+
+      await tester.pumpWidget(TestUtils.wrapTestWidgetWithScope(image));
+
+      final cached =
+          tester.widget<CachedNetworkImage>(find.byType(CachedNetworkImage));
+      expect(cached.fadeInDuration, Duration.zero);
+      expect(cached.fadeOutDuration, const Duration(milliseconds: 150));
+    });
+
+    test('invalid values mean not set', () {
+      final image = EnsembleImage();
+      image.setProperty('fadeInDuration', -1);
+      image.setProperty('fadeOutDuration', 'slow');
+      expect(image.controller.fadeInDuration, isNull);
+      expect(image.controller.fadeOutDuration, isNull);
+    });
   });
 }

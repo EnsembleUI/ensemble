@@ -89,6 +89,13 @@ class _TestNetworkInfoManager implements NetworkInfoManager {
   Future<String> getLocationStatus() async => LocationStatus.ready.name;
 
   @override
+  Future<bool?> hasLocalNetworkPermission() async => true;
+
+  @override
+  Future<LocalNetworkPermissionStatus> requestLocalNetworkPermission() async =>
+      LocalNetworkPermissionStatus.granted;
+
+  @override
   Future<InvokableNetworkInfo> getNetworkInfo() async {
     final reportedSsid = _wifiTestMode() == WifiTestConfig.verifyFailMode
         ? _activeWifiTestConfig.verifyFailSsid

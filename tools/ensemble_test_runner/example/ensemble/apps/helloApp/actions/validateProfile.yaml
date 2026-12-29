@@ -1,0 +1,8 @@
+Action:
+  inputs: [displayName, locale]
+  events:
+    onSuccess: {}
+    onError: {}
+  body:
+    dispatchEvent:
+      onSuccess: {}

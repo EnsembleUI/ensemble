@@ -4,10 +4,14 @@ import 'package:ensemble/util/utils.dart';
 class ItemTemplate extends BaseItemTemplate {
   final dynamic template;
 
+  // An expression for each item's unique value, e.g. ${item.id}.
+  final String? key;
+
   ItemTemplate(
     super.data,
     super.name,
     this.template, {
+    this.key,
     super.indexId,
     super.initialValue,
     super.inheritedStyles,
@@ -22,6 +26,7 @@ class ItemTemplate extends BaseItemTemplate {
         throw LanguageError("Item template require data, name and template.");
       }
       return ItemTemplate(data, name, template,
+          key: Utils.optionalString(input["key"]),
           indexId: Utils.optionalString(input["indexId"]),
           initialValue: input["initialValue"],
           inheritedStyles: input["inheritedStyles"]);

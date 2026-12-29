@@ -1,5 +1,6 @@
 \.*
 !**/.pubignore
+!/tools/ensemble_test_runner/example/ensemble/apps/helloApp/.manifest.json
 build
 pubspec.lock
 analysis_options.yaml
@@ -8,6 +9,12 @@ pubspec_overrides.yaml
 /starter/android/app/src/main/kotlin
 /starter/ios/Flutter
 starter/ios/Runner.xcodeproj/project.pbxproj
+# Apple TV starter: files flutter-tvos generates on build
+/starter/tvos/Flutter
+/starter/tvos/Pods
+starter/tvos/Podfile.lock
+starter/tvos/Runner/GeneratedPluginRegistrant.*
+starter/tvos/Runner.xcworkspace/xcshareddata/swiftpm
 /node_modules
 starter/node_modules
 starter/package-lock.json
@@ -52,3 +59,8 @@ generated_passed_sheet.png
 generated_multidevice_sheet.png
 # Standalone runner benchmark history and generated fixtures
 **/.ensemble_benchmarks/
+
+# Keep the standalone package's analyzer and Lab configuration tracked.
+!/packages/network_engine/**/analysis_options.yaml
+!/packages/network_engine/**/.gitignore
+!/packages/network_engine/example/.metadata

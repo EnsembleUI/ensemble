@@ -32,6 +32,10 @@ enum TestStepArgKind {
   screenRequired,
   expectVisited,
   apiName,
+  actionCalled,
+  actionNotCalled,
+  actionEvent,
+  functionResult,
   apiWait,
   storageKey,
   group,
@@ -368,6 +372,53 @@ extension TestStepArgKindSchema on TestStepArgKind {
         return _object(
           properties: {'screen': _string},
           required: ['screen'],
+        );
+      case TestStepArgKind.actionCalled:
+      case TestStepArgKind.actionNotCalled:
+      case TestStepArgKind.actionEvent:
+        const placeholder = {
+          'type': 'string',
+          'pattern': r'^\$\{(inputs|scenario)\.[A-Za-z0-9_.-]+\}$',
+        };
+        const mapOrPlaceholder = {
+          'oneOf': [
+            {'type': 'object'},
+            placeholder,
+          ],
+        };
+        return _object(
+          properties: {
+            'name': {'type': 'string', 'minLength': 1},
+            if (this == TestStepArgKind.actionCalled ||
+                this == TestStepArgKind.actionNotCalled)
+              'inputs': mapOrPlaceholder,
+            if (this == TestStepArgKind.actionCalled)
+              'times': {
+                'oneOf': [
+                  {'type': 'integer', 'minimum': 0},
+                  placeholder,
+                ],
+              },
+            if (this == TestStepArgKind.actionEvent) 'data': _any,
+          },
+          required: ['name'],
+        );
+      case TestStepArgKind.functionResult:
+        return _object(
+          properties: {
+            'function': _string,
+            'args': {
+              'oneOf': [
+                {'type': 'array'},
+                {
+                  'type': 'string',
+                  'pattern': r'^\$\{(inputs|scenario)\.[A-Za-z0-9_.-]+\}$'
+                },
+              ],
+            },
+            'equals': _any,
+          },
+          required: ['function', 'args', 'equals'],
         );
       case TestStepArgKind.apiName:
         return _object(

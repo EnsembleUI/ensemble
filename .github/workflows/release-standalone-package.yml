@@ -1,5 +1,5 @@
 # Versions and tags a single standalone package (packages/* or tools/*).
-# Publishing is handled by publish-standalone-pubdev.yml on the resulting tag.
+# publish-standalone-pubdev.yml publishes tags on its own allowlist.
 #
 #   melos version --scope=<package> --manual-version <package>:<version> --yes
 #   -> repair and re-tag (.github/scripts/repair_and_retag.sh)
@@ -28,6 +28,7 @@ on:
           - ensemble_walletconnect
           - flutter_share_receiver
           - js_widget
+          - network_engine
       bump:
         description: Semver bump to apply to the current package version
         required: true
@@ -93,6 +94,7 @@ jobs:
             ensemble_walletconnect) path="packages/ensemble_walletconnect" ;;
             flutter_share_receiver) path="packages/flutter_share_receiver" ;;
             js_widget) path="packages/js_widget" ;;
+            network_engine) path="packages/network_engine" ;;
             *)
               echo "::error::Unknown package: $PACKAGE"
               exit 1

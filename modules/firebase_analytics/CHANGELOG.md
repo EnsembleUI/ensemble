@@ -1,3 +1,23 @@
+## 1.3.10
+
+ - Bump "ensemble_firebase_analytics" to `1.3.10`.
+
+## 1.3.9
+
+ - Bump "ensemble_firebase_analytics" to `1.3.9`.
+
+## 1.3.8
+
+ - Bump "ensemble_firebase_analytics" to `1.3.8`.
+
+## 1.3.7
+
+ - Bump "ensemble_firebase_analytics" to `1.3.7`.
+
+## 1.3.6
+
+ - Bump "ensemble_firebase_analytics" to `1.3.6`.
+
 ## 1.3.5
 
  - Bump "ensemble_firebase_analytics" to `1.3.5`.

@@ -302,7 +302,9 @@ void ensureHostFixturesSupported(
   final needsApiMocking = apiMocks.isNotEmpty || suiteDeclaresMocks;
   final needsStorage = hostDeclaresStorageFixtures(context);
 
-  if (suiteDeclaresMocks && apiMocks.isEmpty) {
+  if (suiteDeclaresMocks &&
+      apiMocks.isEmpty &&
+      context.testCase.mocks.actions.isEmpty) {
     throw EnsembleTestFailure(
       'Suite config declares API mocks but none were resolved onto the test. '
       'Check suite mocks / profiles composition.',

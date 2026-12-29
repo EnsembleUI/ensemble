@@ -3,6 +3,681 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## 2026-12-28
+
+### Changes
+
+---
+
+Packages with breaking changes:
+
+ - There are no breaking changes in this release.
+
+Packages with other changes:
+
+ - [`ensemble_test_runner` - `v1.4.13`](#ensemble_test_runner---v1413)
+
+---
+
+#### `ensemble_test_runner` - `v1.4.13`
+
+ - Bump "ensemble_test_runner" to `1.4.13`.
+
+
+## 2026-12-28
+
+### Changes
+
+---
+
+Packages with breaking changes:
+
+ - There are no breaking changes in this release.
+
+Packages with other changes:
+
+ - [`ensemble` - `v1.3.10`](#ensemble---v1310)
+ - [`ensemble_network_info` - `v1.3.10`](#ensemble_network_info---v1310)
+ - [`ensemble_stripe` - `v1.3.10`](#ensemble_stripe---v1310)
+ - [`ensemble_file_manager` - `v1.3.10`](#ensemble_file_manager---v1310)
+ - [`ensemble_chat` - `v1.3.10`](#ensemble_chat---v1310)
+ - [`ensemble_auth` - `v1.3.10`](#ensemble_auth---v1310)
+ - [`ensemble_bluetooth` - `v1.3.10`](#ensemble_bluetooth---v1310)
+ - [`ensemble_wifi` - `v1.3.10`](#ensemble_wifi---v1310)
+ - [`ensemble_face_camera` - `v1.3.10`](#ensemble_face_camera---v1310)
+ - [`ensemble_connect` - `v1.3.10`](#ensemble_connect---v1310)
+ - [`ensemble_contacts` - `v1.3.10`](#ensemble_contacts---v1310)
+ - [`ensemble_location` - `v1.3.10`](#ensemble_location---v1310)
+ - [`ensemble_camera` - `v1.3.10`](#ensemble_camera---v1310)
+ - [`ensemble_deeplink` - `v1.3.10`](#ensemble_deeplink---v1310)
+ - [`ensemble_remote_config` - `v1.3.10`](#ensemble_remote_config---v1310)
+ - [`ensemble_firebase_analytics` - `v1.3.10`](#ensemble_firebase_analytics---v1310)
+ - [`ensemble_qr_scanner` - `v1.3.10`](#ensemble_qr_scanner---v1310)
+ - [`ensemble_adobe_analytics` - `v1.3.10`](#ensemble_adobe_analytics---v1310)
+ - [`ensemble_moengage` - `v1.3.10`](#ensemble_moengage---v1310)
+ - [`ensemble_bracket` - `v1.3.10`](#ensemble_bracket---v1310)
+ - [`ensemble_test_runner` - `v1.4.12`](#ensemble_test_runner---v1412)
+
+Packages with dependency updates only:
+
+> Packages listed below depend on other packages in this workspace that have had changes. Their versions have been incremented to bump the minimum dependency versions of the packages they depend upon in this project.
+
+ - `ensemble_test_runner` - `v1.4.12`
+
+---
+
+#### `ensemble` - `v1.3.10`
+
+ - **FEAT**(network_info): improve documentation on local network permission handling for iOS and Android. ([4ac2f6e5](https://github.com/ensembleUI/ensemble/commit/4ac2f6e516aa35dfb0c8cd8ecfbaadc8de9eed41))
+ - **FEAT**(network_info): update local network permission handling and documentation. ([fbbbc375](https://github.com/ensembleUI/ensemble/commit/fbbbc3759adbab4ec68bec05740fd7399e4d1300))
+ - **FEAT**(network_info): support Android 17 local network permission. ([5ddca14f](https://github.com/ensembleUI/ensemble/commit/5ddca14f586706c381d365cc62d7de38297c28e5))
+
+#### `ensemble_network_info` - `v1.3.10`
+
+ - **FEAT**(network_info): improve documentation on local network permission handling for iOS and Android. ([4ac2f6e5](https://github.com/ensembleUI/ensemble/commit/4ac2f6e516aa35dfb0c8cd8ecfbaadc8de9eed41))
+ - **FEAT**(network_info): enhance local network permission request handling and documentation. ([d6a2a125](https://github.com/ensembleUI/ensemble/commit/d6a2a125a65d0ac147320459c5aff49c043b46d0))
+ - **FEAT**(network_info): update local network permission handling and documentation. ([fbbbc375](https://github.com/ensembleUI/ensemble/commit/fbbbc3759adbab4ec68bec05740fd7399e4d1300))
+ - **FEAT**(network_info): support Android 17 local network permission. ([5ddca14f](https://github.com/ensembleUI/ensemble/commit/5ddca14f586706c381d365cc62d7de38297c28e5))
+
+#### `ensemble_stripe` - `v1.3.10`
+
+ - Bump "ensemble_stripe" to `1.3.10`.
+
+#### `ensemble_file_manager` - `v1.3.10`
+
+ - Bump "ensemble_file_manager" to `1.3.10`.
+
+#### `ensemble_chat` - `v1.3.10`
+
+ - Bump "ensemble_chat" to `1.3.10`.
+
+#### `ensemble_auth` - `v1.3.10`
+
+ - Bump "ensemble_auth" to `1.3.10`.
+
+#### `ensemble_bluetooth` - `v1.3.10`
+
+ - Bump "ensemble_bluetooth" to `1.3.10`.
+
+#### `ensemble_wifi` - `v1.3.10`
+
+ - Bump "ensemble_wifi" to `1.3.10`.
+
+#### `ensemble_face_camera` - `v1.3.10`
+
+ - Bump "ensemble_face_camera" to `1.3.10`.
+
+#### `ensemble_connect` - `v1.3.10`
+
+ - Bump "ensemble_connect" to `1.3.10`.
+
+#### `ensemble_contacts` - `v1.3.10`
+
+ - Bump "ensemble_contacts" to `1.3.10`.
+
+#### `ensemble_location` - `v1.3.10`
+
+ - Bump "ensemble_location" to `1.3.10`.
+
+#### `ensemble_camera` - `v1.3.10`
+
+ - Bump "ensemble_camera" to `1.3.10`.
+
+#### `ensemble_deeplink` - `v1.3.10`
+
+ - Bump "ensemble_deeplink" to `1.3.10`.
+
+#### `ensemble_remote_config` - `v1.3.10`
+
+ - Bump "ensemble_remote_config" to `1.3.10`.
+
+#### `ensemble_firebase_analytics` - `v1.3.10`
+
+ - Bump "ensemble_firebase_analytics" to `1.3.10`.
+
+#### `ensemble_qr_scanner` - `v1.3.10`
+
+ - Bump "ensemble_qr_scanner" to `1.3.10`.
+
+#### `ensemble_adobe_analytics` - `v1.3.10`
+
+ - Bump "ensemble_adobe_analytics" to `1.3.10`.
+
+#### `ensemble_moengage` - `v1.3.10`
+
+ - Bump "ensemble_moengage" to `1.3.10`.
+
+#### `ensemble_bracket` - `v1.3.10`
+
+ - Bump "ensemble_bracket" to `1.3.10`.
+
+
+## 2026-12-24
+
+### Changes
+
+---
+
+Packages with breaking changes:
+
+ - There are no breaking changes in this release.
+
+Packages with other changes:
+
+ - [`ensemble` - `v1.3.9`](#ensemble---v139)
+ - [`ensemble_network_info` - `v1.3.9`](#ensemble_network_info---v139)
+ - [`ensemble_stripe` - `v1.3.9`](#ensemble_stripe---v139)
+ - [`ensemble_file_manager` - `v1.3.9`](#ensemble_file_manager---v139)
+ - [`ensemble_chat` - `v1.3.9`](#ensemble_chat---v139)
+ - [`ensemble_auth` - `v1.3.9`](#ensemble_auth---v139)
+ - [`ensemble_bluetooth` - `v1.3.9`](#ensemble_bluetooth---v139)
+ - [`ensemble_wifi` - `v1.3.9`](#ensemble_wifi---v139)
+ - [`ensemble_face_camera` - `v1.3.9`](#ensemble_face_camera---v139)
+ - [`ensemble_connect` - `v1.3.9`](#ensemble_connect---v139)
+ - [`ensemble_contacts` - `v1.3.9`](#ensemble_contacts---v139)
+ - [`ensemble_location` - `v1.3.9`](#ensemble_location---v139)
+ - [`ensemble_camera` - `v1.3.9`](#ensemble_camera---v139)
+ - [`ensemble_deeplink` - `v1.3.9`](#ensemble_deeplink---v139)
+ - [`ensemble_remote_config` - `v1.3.9`](#ensemble_remote_config---v139)
+ - [`ensemble_firebase_analytics` - `v1.3.9`](#ensemble_firebase_analytics---v139)
+ - [`ensemble_qr_scanner` - `v1.3.9`](#ensemble_qr_scanner---v139)
+ - [`ensemble_adobe_analytics` - `v1.3.9`](#ensemble_adobe_analytics---v139)
+ - [`ensemble_moengage` - `v1.3.9`](#ensemble_moengage---v139)
+ - [`ensemble_bracket` - `v1.3.9`](#ensemble_bracket---v139)
+ - [`ensemble_test_runner` - `v1.4.11`](#ensemble_test_runner---v1411)
+
+Packages with dependency updates only:
+
+> Packages listed below depend on other packages in this workspace that have had changes. Their versions have been incremented to bump the minimum dependency versions of the packages they depend upon in this project.
+
+ - `ensemble_test_runner` - `v1.4.11`
+
+---
+
+#### `ensemble` - `v1.3.9`
+
+ - **REFACTOR**(reels): set the item key with key in the item-template. ([c6715e49](https://github.com/ensembleUI/ensemble/commit/c6715e4935a7079d1a3581caca2f84ae5238dff0))
+ - **REFACTOR**(reels): rename itemKeyField to itemKey. ([84ec30b5](https://github.com/ensembleUI/ensemble/commit/84ec30b50da9508a872b6e16d128cb8540c62356))
+ - **FIX**(reels): fix edge cases issue. ([467b359b](https://github.com/ensembleUI/ensemble/commit/467b359bc10f73a3df37b9df5a42238b155e6ad9))
+ - **FIX**(reels): fix item change on swipe. ([e3a7f1ca](https://github.com/ensembleUI/ensemble/commit/e3a7f1ca9f54189bd1c955a877d1d5730bc5f31b))
+ - **FIX**(reels): finish the ReelsView fixes. ([c95214a8](https://github.com/ensembleUI/ensemble/commit/c95214a8a0ad951cc0d31f4ce50a7884eb94f577))
+ - **FIX**(reels): make ReelsView stable and generic. ([9c35e969](https://github.com/ensembleUI/ensemble/commit/9c35e969b97a688d24c2b3b20af1f602d3fe5f9e))
+ - **FIX**(reels): open ReelsView on the saved item instead of flashing the first one. ([e99ccc0c](https://github.com/ensembleUI/ensemble/commit/e99ccc0c9ef2f72a6c5112ad40002da7f67a7597))
+ - **FIX**(reels): keep the active reel and its page state when earlier items drop. ([228fc7b6](https://github.com/ensembleUI/ensemble/commit/228fc7b6f879f5b91dd076b3fd0e5343820f90ab))
+ - **FEAT**(reels): add onItemLeave and report the item as the swipe lands. ([3bbb886c](https://github.com/ensembleUI/ensemble/commit/3bbb886cb799be1e27291742e773542163dcb5b8))
+ - **FEAT**(reels): preload a different number of items ahead and behind. ([c6b37776](https://github.com/ensembleUI/ensemble/commit/c6b377763743a3986d4d03d705ac12b796e1e4ea))
+ - **FEAT**(reels): add direction property to ReelsView for customizable scroll direction. ([aaa70c1c](https://github.com/ensembleUI/ensemble/commit/aaa70c1c8d322ec41fa472528462398e468372f1))
+ - **FEAT**(reels): add ReelsView widget with pull-to-refresh and safe-area insets. ([ef4d9354](https://github.com/ensembleUI/ensemble/commit/ef4d9354e3b1a8c452fa22f7c7bea9c42445ce81))
+ - **DOCS**: describe item-template key generically. ([7c40bdd7](https://github.com/ensembleUI/ensemble/commit/7c40bdd70cecaac16cdf613da4eee0e325ae242c))
+
+#### `ensemble_network_info` - `v1.3.9`
+
+ - Bump "ensemble_network_info" to `1.3.9`.
+
+#### `ensemble_stripe` - `v1.3.9`
+
+ - Bump "ensemble_stripe" to `1.3.9`.
+
+#### `ensemble_file_manager` - `v1.3.9`
+
+ - Bump "ensemble_file_manager" to `1.3.9`.
+
+#### `ensemble_chat` - `v1.3.9`
+
+ - Bump "ensemble_chat" to `1.3.9`.
+
+#### `ensemble_auth` - `v1.3.9`
+
+ - Bump "ensemble_auth" to `1.3.9`.
+
+#### `ensemble_bluetooth` - `v1.3.9`
+
+ - Bump "ensemble_bluetooth" to `1.3.9`.
+
+#### `ensemble_wifi` - `v1.3.9`
+
+ - Bump "ensemble_wifi" to `1.3.9`.
+
+#### `ensemble_face_camera` - `v1.3.9`
+
+ - Bump "ensemble_face_camera" to `1.3.9`.
+
+#### `ensemble_connect` - `v1.3.9`
+
+ - Bump "ensemble_connect" to `1.3.9`.
+
+#### `ensemble_contacts` - `v1.3.9`
+
+ - Bump "ensemble_contacts" to `1.3.9`.
+
+#### `ensemble_location` - `v1.3.9`
+
+ - Bump "ensemble_location" to `1.3.9`.
+
+#### `ensemble_camera` - `v1.3.9`
+
+ - Bump "ensemble_camera" to `1.3.9`.
+
+#### `ensemble_deeplink` - `v1.3.9`
+
+ - Bump "ensemble_deeplink" to `1.3.9`.
+
+#### `ensemble_remote_config` - `v1.3.9`
+
+ - Bump "ensemble_remote_config" to `1.3.9`.
+
+#### `ensemble_firebase_analytics` - `v1.3.9`
+
+ - Bump "ensemble_firebase_analytics" to `1.3.9`.
+
+#### `ensemble_qr_scanner` - `v1.3.9`
+
+ - Bump "ensemble_qr_scanner" to `1.3.9`.
+
+#### `ensemble_adobe_analytics` - `v1.3.9`
+
+ - Bump "ensemble_adobe_analytics" to `1.3.9`.
+
+#### `ensemble_moengage` - `v1.3.9`
+
+ - Bump "ensemble_moengage" to `1.3.9`.
+
+#### `ensemble_bracket` - `v1.3.9`
+
+ - Bump "ensemble_bracket" to `1.3.9`.
+
+
+## 2026-12-17
+
+### Changes
+
+---
+
+Packages with breaking changes:
+
+ - There are no breaking changes in this release.
+
+Packages with other changes:
+
+ - [`ensemble` - `v1.3.8`](#ensemble---v138)
+ - [`ensemble_network_info` - `v1.3.8`](#ensemble_network_info---v138)
+ - [`ensemble_stripe` - `v1.3.8`](#ensemble_stripe---v138)
+ - [`ensemble_file_manager` - `v1.3.8`](#ensemble_file_manager---v138)
+ - [`ensemble_chat` - `v1.3.8`](#ensemble_chat---v138)
+ - [`ensemble_auth` - `v1.3.8`](#ensemble_auth---v138)
+ - [`ensemble_bluetooth` - `v1.3.8`](#ensemble_bluetooth---v138)
+ - [`ensemble_wifi` - `v1.3.8`](#ensemble_wifi---v138)
+ - [`ensemble_face_camera` - `v1.3.8`](#ensemble_face_camera---v138)
+ - [`ensemble_connect` - `v1.3.8`](#ensemble_connect---v138)
+ - [`ensemble_contacts` - `v1.3.8`](#ensemble_contacts---v138)
+ - [`ensemble_location` - `v1.3.8`](#ensemble_location---v138)
+ - [`ensemble_camera` - `v1.3.8`](#ensemble_camera---v138)
+ - [`ensemble_deeplink` - `v1.3.8`](#ensemble_deeplink---v138)
+ - [`ensemble_remote_config` - `v1.3.8`](#ensemble_remote_config---v138)
+ - [`ensemble_firebase_analytics` - `v1.3.8`](#ensemble_firebase_analytics---v138)
+ - [`ensemble_qr_scanner` - `v1.3.8`](#ensemble_qr_scanner---v138)
+ - [`ensemble_adobe_analytics` - `v1.3.8`](#ensemble_adobe_analytics---v138)
+ - [`ensemble_moengage` - `v1.3.8`](#ensemble_moengage---v138)
+ - [`ensemble_bracket` - `v1.3.8`](#ensemble_bracket---v138)
+ - [`ensemble_test_runner` - `v1.4.10`](#ensemble_test_runner---v1410)
+
+Packages with dependency updates only:
+
+> Packages listed below depend on other packages in this workspace that have had changes. Their versions have been incremented to bump the minimum dependency versions of the packages they depend upon in this project.
+
+ - `ensemble_test_runner` - `v1.4.10`
+
+---
+
+#### `ensemble` - `v1.3.8`
+
+ - **FIX**(cdn): normalize platform in User-Agent string and update test description ([#2429](https://github.com/ensembleUI/ensemble/issues/2429)). ([4f7a4a4e](https://github.com/ensembleUI/ensemble/commit/4f7a4a4e8e11cfc2e49ec9e6f02c08f3780c1878))
+ - **FEAT**(image): add blur property for a consistent Gaussian blur. ([323578f1](https://github.com/ensembleUI/ensemble/commit/323578f1a126c2143a846b1f2d2cae79740641c7))
+
+#### `ensemble_network_info` - `v1.3.8`
+
+ - Bump "ensemble_network_info" to `1.3.8`.
+
+#### `ensemble_stripe` - `v1.3.8`
+
+ - Bump "ensemble_stripe" to `1.3.8`.
+
+#### `ensemble_file_manager` - `v1.3.8`
+
+ - Bump "ensemble_file_manager" to `1.3.8`.
+
+#### `ensemble_chat` - `v1.3.8`
+
+ - Bump "ensemble_chat" to `1.3.8`.
+
+#### `ensemble_auth` - `v1.3.8`
+
+ - Bump "ensemble_auth" to `1.3.8`.
+
+#### `ensemble_bluetooth` - `v1.3.8`
+
+ - Bump "ensemble_bluetooth" to `1.3.8`.
+
+#### `ensemble_wifi` - `v1.3.8`
+
+ - Bump "ensemble_wifi" to `1.3.8`.
+
+#### `ensemble_face_camera` - `v1.3.8`
+
+ - Bump "ensemble_face_camera" to `1.3.8`.
+
+#### `ensemble_connect` - `v1.3.8`
+
+ - Bump "ensemble_connect" to `1.3.8`.
+
+#### `ensemble_contacts` - `v1.3.8`
+
+ - Bump "ensemble_contacts" to `1.3.8`.
+
+#### `ensemble_location` - `v1.3.8`
+
+ - Bump "ensemble_location" to `1.3.8`.
+
+#### `ensemble_camera` - `v1.3.8`
+
+ - Bump "ensemble_camera" to `1.3.8`.
+
+#### `ensemble_deeplink` - `v1.3.8`
+
+ - Bump "ensemble_deeplink" to `1.3.8`.
+
+#### `ensemble_remote_config` - `v1.3.8`
+
+ - Bump "ensemble_remote_config" to `1.3.8`.
+
+#### `ensemble_firebase_analytics` - `v1.3.8`
+
+ - Bump "ensemble_firebase_analytics" to `1.3.8`.
+
+#### `ensemble_qr_scanner` - `v1.3.8`
+
+ - Bump "ensemble_qr_scanner" to `1.3.8`.
+
+#### `ensemble_adobe_analytics` - `v1.3.8`
+
+ - Bump "ensemble_adobe_analytics" to `1.3.8`.
+
+#### `ensemble_moengage` - `v1.3.8`
+
+ - Bump "ensemble_moengage" to `1.3.8`.
+
+#### `ensemble_bracket` - `v1.3.8`
+
+ - Bump "ensemble_bracket" to `1.3.8`.
+
+
+## 2026-12-04
+
+### Changes
+
+---
+
+Packages with breaking changes:
+
+ - There are no breaking changes in this release.
+
+Packages with other changes:
+
+ - [`ensemble` - `v1.3.7`](#ensemble---v137)
+ - [`ensemble_network_info` - `v1.3.7`](#ensemble_network_info---v137)
+ - [`ensemble_stripe` - `v1.3.7`](#ensemble_stripe---v137)
+ - [`ensemble_file_manager` - `v1.3.7`](#ensemble_file_manager---v137)
+ - [`ensemble_chat` - `v1.3.7`](#ensemble_chat---v137)
+ - [`ensemble_auth` - `v1.3.7`](#ensemble_auth---v137)
+ - [`ensemble_bluetooth` - `v1.3.7`](#ensemble_bluetooth---v137)
+ - [`ensemble_wifi` - `v1.3.7`](#ensemble_wifi---v137)
+ - [`ensemble_face_camera` - `v1.3.7`](#ensemble_face_camera---v137)
+ - [`ensemble_connect` - `v1.3.7`](#ensemble_connect---v137)
+ - [`ensemble_contacts` - `v1.3.7`](#ensemble_contacts---v137)
+ - [`ensemble_location` - `v1.3.7`](#ensemble_location---v137)
+ - [`ensemble_camera` - `v1.3.7`](#ensemble_camera---v137)
+ - [`ensemble_deeplink` - `v1.3.7`](#ensemble_deeplink---v137)
+ - [`ensemble_remote_config` - `v1.3.7`](#ensemble_remote_config---v137)
+ - [`ensemble_firebase_analytics` - `v1.3.7`](#ensemble_firebase_analytics---v137)
+ - [`ensemble_qr_scanner` - `v1.3.7`](#ensemble_qr_scanner---v137)
+ - [`ensemble_adobe_analytics` - `v1.3.7`](#ensemble_adobe_analytics---v137)
+ - [`ensemble_moengage` - `v1.3.7`](#ensemble_moengage---v137)
+ - [`ensemble_bracket` - `v1.3.7`](#ensemble_bracket---v137)
+ - [`ensemble_test_runner` - `v1.4.9`](#ensemble_test_runner---v149)
+
+Packages with dependency updates only:
+
+> Packages listed below depend on other packages in this workspace that have had changes. Their versions have been incremented to bump the minimum dependency versions of the packages they depend upon in this project.
+
+ - `ensemble_test_runner` - `v1.4.9`
+
+---
+
+#### `ensemble` - `v1.3.7`
+
+ - **PERF**(image): cheaper bundled-asset lookup and decode size for bundled images ([#2426](https://github.com/ensembleUI/ensemble/issues/2426)). ([832cce47](https://github.com/ensembleUI/ensemble/commit/832cce470feb42a0d88e2f0e441ab231beeb361f))
+
+#### `ensemble_network_info` - `v1.3.7`
+
+ - Bump "ensemble_network_info" to `1.3.7`.
+
+#### `ensemble_stripe` - `v1.3.7`
+
+ - Bump "ensemble_stripe" to `1.3.7`.
+
+#### `ensemble_file_manager` - `v1.3.7`
+
+ - Bump "ensemble_file_manager" to `1.3.7`.
+
+#### `ensemble_chat` - `v1.3.7`
+
+ - Bump "ensemble_chat" to `1.3.7`.
+
+#### `ensemble_auth` - `v1.3.7`
+
+ - Bump "ensemble_auth" to `1.3.7`.
+
+#### `ensemble_bluetooth` - `v1.3.7`
+
+ - Bump "ensemble_bluetooth" to `1.3.7`.
+
+#### `ensemble_wifi` - `v1.3.7`
+
+ - Bump "ensemble_wifi" to `1.3.7`.
+
+#### `ensemble_face_camera` - `v1.3.7`
+
+ - Bump "ensemble_face_camera" to `1.3.7`.
+
+#### `ensemble_connect` - `v1.3.7`
+
+ - Bump "ensemble_connect" to `1.3.7`.
+
+#### `ensemble_contacts` - `v1.3.7`
+
+ - Bump "ensemble_contacts" to `1.3.7`.
+
+#### `ensemble_location` - `v1.3.7`
+
+ - Bump "ensemble_location" to `1.3.7`.
+
+#### `ensemble_camera` - `v1.3.7`
+
+ - Bump "ensemble_camera" to `1.3.7`.
+
+#### `ensemble_deeplink` - `v1.3.7`
+
+ - Bump "ensemble_deeplink" to `1.3.7`.
+
+#### `ensemble_remote_config` - `v1.3.7`
+
+ - Bump "ensemble_remote_config" to `1.3.7`.
+
+#### `ensemble_firebase_analytics` - `v1.3.7`
+
+ - Bump "ensemble_firebase_analytics" to `1.3.7`.
+
+#### `ensemble_qr_scanner` - `v1.3.7`
+
+ - Bump "ensemble_qr_scanner" to `1.3.7`.
+
+#### `ensemble_adobe_analytics` - `v1.3.7`
+
+ - Bump "ensemble_adobe_analytics" to `1.3.7`.
+
+#### `ensemble_moengage` - `v1.3.7`
+
+ - Bump "ensemble_moengage" to `1.3.7`.
+
+#### `ensemble_bracket` - `v1.3.7`
+
+ - Bump "ensemble_bracket" to `1.3.7`.
+
+
+## 2026-12-03
+
+### Changes
+
+---
+
+Packages with breaking changes:
+
+ - There are no breaking changes in this release.
+
+Packages with other changes:
+
+ - [`ensemble_test_runner` - `v1.4.8`](#ensemble_test_runner---v148)
+
+---
+
+#### `ensemble_test_runner` - `v1.4.8`
+
+ - Bump "ensemble_test_runner" to `1.4.8`.
+
+
+## 2026-12-03
+
+### Changes
+
+---
+
+Packages with breaking changes:
+
+ - There are no breaking changes in this release.
+
+Packages with other changes:
+
+ - [`ensemble` - `v1.3.6`](#ensemble---v136)
+ - [`ensemble_network_info` - `v1.3.6`](#ensemble_network_info---v136)
+ - [`ensemble_stripe` - `v1.3.6`](#ensemble_stripe---v136)
+ - [`ensemble_file_manager` - `v1.3.6`](#ensemble_file_manager---v136)
+ - [`ensemble_chat` - `v1.3.6`](#ensemble_chat---v136)
+ - [`ensemble_auth` - `v1.3.6`](#ensemble_auth---v136)
+ - [`ensemble_bluetooth` - `v1.3.6`](#ensemble_bluetooth---v136)
+ - [`ensemble_wifi` - `v1.3.6`](#ensemble_wifi---v136)
+ - [`ensemble_face_camera` - `v1.3.6`](#ensemble_face_camera---v136)
+ - [`ensemble_connect` - `v1.3.6`](#ensemble_connect---v136)
+ - [`ensemble_contacts` - `v1.3.6`](#ensemble_contacts---v136)
+ - [`ensemble_location` - `v1.3.6`](#ensemble_location---v136)
+ - [`ensemble_camera` - `v1.3.6`](#ensemble_camera---v136)
+ - [`ensemble_deeplink` - `v1.3.6`](#ensemble_deeplink---v136)
+ - [`ensemble_remote_config` - `v1.3.6`](#ensemble_remote_config---v136)
+ - [`ensemble_firebase_analytics` - `v1.3.6`](#ensemble_firebase_analytics---v136)
+ - [`ensemble_qr_scanner` - `v1.3.6`](#ensemble_qr_scanner---v136)
+ - [`ensemble_adobe_analytics` - `v1.3.6`](#ensemble_adobe_analytics---v136)
+ - [`ensemble_moengage` - `v1.3.6`](#ensemble_moengage---v136)
+ - [`ensemble_bracket` - `v1.3.6`](#ensemble_bracket---v136)
+ - [`ensemble_test_runner` - `v1.4.7`](#ensemble_test_runner---v147)
+
+Packages with dependency updates only:
+
+> Packages listed below depend on other packages in this workspace that have had changes. Their versions have been incremented to bump the minimum dependency versions of the packages they depend upon in this project.
+
+ - `ensemble_test_runner` - `v1.4.7`
+
+---
+
+#### `ensemble` - `v1.3.6`
+
+ - **FEAT**: introduce global action support in ensemble test runner ([#2422](https://github.com/ensembleUI/ensemble/issues/2422)). ([ee6062c7](https://github.com/ensembleUI/ensemble/commit/ee6062c7f1dfe0cc2ee62013dfbe84858b18dfa8))
+
+#### `ensemble_network_info` - `v1.3.6`
+
+ - Bump "ensemble_network_info" to `1.3.6`.
+
+#### `ensemble_stripe` - `v1.3.6`
+
+ - Bump "ensemble_stripe" to `1.3.6`.
+
+#### `ensemble_file_manager` - `v1.3.6`
+
+ - Bump "ensemble_file_manager" to `1.3.6`.
+
+#### `ensemble_chat` - `v1.3.6`
+
+ - Bump "ensemble_chat" to `1.3.6`.
+
+#### `ensemble_auth` - `v1.3.6`
+
+ - Bump "ensemble_auth" to `1.3.6`.
+
+#### `ensemble_bluetooth` - `v1.3.6`
+
+ - Bump "ensemble_bluetooth" to `1.3.6`.
+
+#### `ensemble_wifi` - `v1.3.6`
+
+ - Bump "ensemble_wifi" to `1.3.6`.
+
+#### `ensemble_face_camera` - `v1.3.6`
+
+ - Bump "ensemble_face_camera" to `1.3.6`.
+
+#### `ensemble_connect` - `v1.3.6`
+
+ - Bump "ensemble_connect" to `1.3.6`.
+
+#### `ensemble_contacts` - `v1.3.6`
+
+ - Bump "ensemble_contacts" to `1.3.6`.
+
+#### `ensemble_location` - `v1.3.6`
+
+ - Bump "ensemble_location" to `1.3.6`.
+
+#### `ensemble_camera` - `v1.3.6`
+
+ - Bump "ensemble_camera" to `1.3.6`.
+
+#### `ensemble_deeplink` - `v1.3.6`
+
+ - Bump "ensemble_deeplink" to `1.3.6`.
+
+#### `ensemble_remote_config` - `v1.3.6`
+
+ - Bump "ensemble_remote_config" to `1.3.6`.
+
+#### `ensemble_firebase_analytics` - `v1.3.6`
+
+ - Bump "ensemble_firebase_analytics" to `1.3.6`.
+
+#### `ensemble_qr_scanner` - `v1.3.6`
+
+ - Bump "ensemble_qr_scanner" to `1.3.6`.
+
+#### `ensemble_adobe_analytics` - `v1.3.6`
+
+ - Bump "ensemble_adobe_analytics" to `1.3.6`.
+
+#### `ensemble_moengage` - `v1.3.6`
+
+ - Bump "ensemble_moengage" to `1.3.6`.
+
+#### `ensemble_bracket` - `v1.3.6`
+
+ - Bump "ensemble_bracket" to `1.3.6`.
+
+
 ## 2026-11-30
 
 ### Changes

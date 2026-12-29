@@ -372,7 +372,7 @@ _DoctorTest _parseDoctorTest(String content) {
   final startScreen = doc['startScreen']?.toString();
   final session = doc['session']?.toString();
   final hasStartScreen = startScreen != null && startScreen.isNotEmpty;
-  if (!hasStartScreen) {
+  if (!hasStartScreen && !doc.containsKey('action')) {
     return (
       id: id,
       session: session,

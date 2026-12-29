@@ -1,0 +1,93 @@
+id: format_display_name_tests
+script: profileUtils
+
+scenarios:
+  - id: valid_full_name
+    vars:
+      function: formatDisplayName
+      args: [Ada, Lovelace]
+      expected: Ada Lovelace
+
+  - id: null_first_name
+    vars:
+      function: formatDisplayName
+      args: [null, Lovelace]
+      expected: Lovelace
+
+  - id: null_last_name
+    vars:
+      function: formatDisplayName
+      args: [Ada, null]
+      expected: Ada
+
+  - id: both_names_null
+    vars:
+      function: formatDisplayName
+      args: [null, null]
+      expected: ""
+
+  - id: empty_strings
+    vars:
+      function: formatDisplayName
+      args: ["", ""]
+      expected: ""
+
+  - id: whitespace_values
+    vars:
+      function: formatDisplayName
+      args: ["  Ada  ", "  Lovelace  "]
+      expected: Ada Lovelace
+
+  - id: missing_last_argument
+    vars:
+      function: formatDisplayName
+      args: [Ada]
+      expected: Ada
+
+  - id: no_arguments
+    vars:
+      function: formatDisplayName
+      args: []
+      expected: ""
+
+  - id: normalizes_locale_case_and_space
+    vars:
+      function: normalizeLocale
+      args: [" EN-us "]
+      expected: en-us
+
+  - id: null_locale
+    vars:
+      function: normalizeLocale
+      args: [null]
+      expected: ""
+
+  - id: empty_locale
+    vars:
+      function: normalizeLocale
+      args: [""]
+      expected: ""
+
+  - id: normalizes_locale_after_delay
+    vars:
+      function: normalizeLocaleAfterDelay
+      args: [" FR-ca "]
+      expected: fr-ca
+
+  - id: stores_display_name
+    vars:
+      function: storeDisplayName
+      args: ["  Ada  "]
+      expected: Ada
+
+  - id: stores_empty_display_name_for_null
+    vars:
+      function: storeDisplayName
+      args: [null]
+      expected: ""
+
+steps:
+  - expectFunctionResult:
+      function: ${scenario.function}
+      args: ${scenario.args}
+      equals: ${scenario.expected}

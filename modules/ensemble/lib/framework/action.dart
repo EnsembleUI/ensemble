@@ -21,6 +21,7 @@ import 'package:ensemble/action/respond_to_tool_action.dart';
 import 'package:ensemble/action/biometric_auth_action.dart';
 import 'package:ensemble/action/change_locale_actions.dart';
 import 'package:ensemble/action/key_chain_actions.dart';
+import 'package:ensemble/action/local_network_permission_action.dart';
 import 'package:ensemble/action/misc_action.dart';
 import 'package:ensemble/action/navigation_action.dart';
 import 'package:ensemble/action/notification_actions.dart';
@@ -1035,6 +1036,7 @@ enum ActionType {
   getPhoneContacts,
   getPhoneContactPhoto,
   checkPermission,
+  requestLocalNetworkPermission,
   saveKeychain,
   clearKeychain,
   readKeychain,
@@ -1244,6 +1246,9 @@ abstract class EnsembleAction {
           initiator: initiator, payload: payload);
     } else if (actionType == ActionType.checkPermission) {
       return CheckPermission.fromYaml(payload: payload);
+    } else if (actionType == ActionType.requestLocalNetworkPermission) {
+      return RequestLocalNetworkPermissionAction.fromYaml(
+          initiator: initiator, payload: payload);
     } else if (actionType == ActionType.receiveIntent) {
       return ReceiveIntentAction.fromYaml(
           initiator: initiator, payload: payload);

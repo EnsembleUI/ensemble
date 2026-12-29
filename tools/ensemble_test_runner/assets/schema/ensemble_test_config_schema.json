@@ -378,6 +378,71 @@
     "inlineMocks": {
       "type": "object",
       "properties": {
+        "actions": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/mockResponse"
+            },
+            {
+              "type": "object",
+              "additionalProperties": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "events": {
+                    "oneOf": [
+                      {
+                        "type": "object",
+                        "additionalProperties": true
+                      },
+                      {
+                        "type": "string",
+                        "pattern": "^\\$\\{(inputs|scenario)\\.[A-Za-z0-9_.-]+\\}$"
+                      }
+                    ]
+                  },
+                  "responses": {
+                    "type": "array",
+                    "minItems": 1,
+                    "items": {
+                      "type": "object",
+                      "required": [
+                        "events"
+                      ],
+                      "properties": {
+                        "events": {
+                          "oneOf": [
+                            {
+                              "type": "object",
+                              "additionalProperties": true
+                            },
+                            {
+                              "type": "string",
+                              "pattern": "^\\$\\{(inputs|scenario)\\.[A-Za-z0-9_.-]+\\}$"
+                            }
+                          ]
+                        }
+                      },
+                      "additionalProperties": false
+                    }
+                  }
+                },
+                "oneOf": [
+                  {
+                    "required": [
+                      "events"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "responses"
+                    ]
+                  }
+                ]
+              }
+            }
+          ]
+        },
         "$extends": {
           "description": "Base mock file path (or list of paths) to layer before these APIs.",
           "oneOf": [

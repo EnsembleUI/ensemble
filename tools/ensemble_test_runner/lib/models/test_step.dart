@@ -8,7 +8,9 @@ import 'package:ensemble_test_runner/src/core/operation_input.dart';
 class TestMocks {
   final Map<String, MockAPIResponse> apis;
 
-  const TestMocks({this.apis = const {}});
+  final Map<String, Map<String, dynamic>> actions;
+
+  const TestMocks({this.apis = const {}, this.actions = const {}});
 }
 
 /// Mock API response returned by the test HTTP provider.

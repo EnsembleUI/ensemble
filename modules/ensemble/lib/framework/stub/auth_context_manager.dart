@@ -3,6 +3,7 @@ import 'package:ensemble_ts_interpreter/invokables/invokable.dart';
 
 abstract class AuthContextManager {
   Future<AuthenticatedUser?> getSignedInUser();
+  Future<String?> getSignedInIdToken(AuthenticatedUser user);
   Future<void> signOut();
 
   Future<void> sendVerificationCode({
@@ -41,6 +42,11 @@ class AuthContextManagerStub implements AuthContextManager {
   @override
   Future<AuthenticatedUser?> getSignedInUser() {
     throw UnimplementedError();
+  }
+
+  @override
+  Future<String?> getSignedInIdToken(AuthenticatedUser user) {
+    throw RuntimeError('Auth is not enabled.');
   }
 
   @override

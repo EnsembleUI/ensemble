@@ -229,7 +229,10 @@ class TestReportDocument {
     return {
       'id': test.testId,
       'baseId': baseTestId(test.testId),
-      'deviceBadge': device['id']?.toString() ?? deviceBadgeOf(test.testId),
+      'deviceBadge': device['id']?.toString() ??
+          (test.metadata['scenarioId'] == null
+              ? deviceBadgeOf(test.testId)
+              : ''),
       if (device.isNotEmpty) 'device': device,
       'filePath': filePathOf(test.testId),
       'status': projection.status,

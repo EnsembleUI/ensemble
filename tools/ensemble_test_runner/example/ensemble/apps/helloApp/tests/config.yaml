@@ -5,6 +5,9 @@ screenshots:
 performance:
   enabled: false
 
+logStorage:
+  enabled: true
+
 services:
   - name: fixture
     command: dart
