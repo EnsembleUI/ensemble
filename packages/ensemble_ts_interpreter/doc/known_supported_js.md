@@ -52,6 +52,18 @@ These features are covered by focused package tests:
 
 Treat these as supported conveniences, not full ES6 conformance.
 
+An `executeCode` action waits when the code block returns a Promise, including
+when its final expression calls an async function. Its `onComplete` handler
+and the next ordered action run after the Promise settles. A rejected Promise
+is reported as a JavaScript error, and `onComplete` still runs. Synchronous
+code blocks complete as before. Promises started without being returned as the
+block's result are not awaited.
+
+In JavaScript, `ensemble.invokeAPI` returns a Promise of the API response.
+Calls can be awaited or fire-and-forget and use the same API action dispatch
+and Test Runner mocks. API failures resolve to an error response with
+`isError` set.
+
 ## Known Unsupported Or Partial Areas
 
 Do not rely on these areas for production app logic yet:

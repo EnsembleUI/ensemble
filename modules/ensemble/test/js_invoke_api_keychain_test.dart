@@ -60,7 +60,8 @@ class _FakeProvider extends APIProvider {
 YamlMap _countingApi(String counter, {required bool onError}) {
   final handler = {
     'executeCode': {
-      'body': 'ensemble.storage.$counter = (ensemble.storage.$counter || 0) + 1;'
+      'body':
+          'ensemble.storage.$counter = (ensemble.storage.$counter || 0) + 1;'
     }
   };
   return YamlMap.wrap({
@@ -105,7 +106,8 @@ Future<(ScopeManager, BuildContext)> _pumpScope(
 /// way ExecuteCodeAction does in production.
 Future<dynamic> _runAsync(
     ScopeManager scope, BuildContext ctx, String code) async {
-  final dataContext = scope.dataContext.createChildContext(newBuildContext: ctx);
+  final dataContext =
+      scope.dataContext.createChildContext(newBuildContext: ctx);
   final result = dataContext.evalProgram(JSInterpreter.parseCode(code), code);
   return result is JSPromise ? await result.toFuture() : result;
 }
@@ -123,7 +125,8 @@ void main() {
     const pathChannel = MethodChannel('plugins.flutter.io/path_provider');
     final messenger =
         TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
-    messenger.setMockMethodCallHandler(pathChannel, (_) async => storageDir.path);
+    messenger.setMockMethodCallHandler(
+        pathChannel, (_) async => storageDir.path);
     messenger.setMockMethodCallHandler(secureChannel, (call) async {
       final key = call.arguments['key'];
       if (call.method == 'read') {
@@ -283,8 +286,8 @@ void main() {
       });
 
       expect(result, 200);
-      final hits = await tester.runAsync(
-          () => _runAsync(scope, ctx, 'ensemble.storage.okHits'));
+      final hits = await tester
+          .runAsync(() => _runAsync(scope, ctx, 'ensemble.storage.okHits'));
       expect(hits, 1);
       scope.dispose();
     });
@@ -308,8 +311,8 @@ void main() {
       });
 
       expect(result, 'true:403');
-      final hits = await tester.runAsync(
-          () => _runAsync(scope, ctx, 'ensemble.storage.errorHits'));
+      final hits = await tester
+          .runAsync(() => _runAsync(scope, ctx, 'ensemble.storage.errorHits'));
       expect(hits, 1);
       scope.dispose();
     });
@@ -335,14 +338,13 @@ void main() {
     scope.dispose();
   });
 
-  testWidgets('executeCode does not wait for the Promise it starts',
+  testWidgets('executeCode waits for its Promise before onComplete',
       (tester) async {
-    // Pins today's behaviour (see review): onComplete runs without waiting.
-    final slow = Completer<Response>();
-    final fake = _FakeProvider()..pending['slowApi'] = slow;
+    final fake = _FakeProvider();
     final (scope, ctx) = await _pumpScope(tester, fake);
 
-    final action = ExecuteCodeAction.fromYaml(payload: YamlMap.wrap({
+    final action = ExecuteCodeAction.fromYaml(
+        payload: YamlMap.wrap({
       'body': '''
         async function run() {
           var r = await ensemble.invokeAPI('slowApi');
@@ -351,26 +353,98 @@ void main() {
         run();
       ''',
       'onComplete': {
-        'executeCode': {'body': 'ensemble.storage.completeRan = true;'}
+        'executeCode': {
+          'body':
+              'ensemble.storage.completeRan = (ensemble.storage.completeRan || 0) + 1;'
+        }
       },
     }));
 
     await tester.runAsync(() async {
+      final slow = Completer<Response>();
+      fake.pending['slowApi'] = slow;
+      final execution = ScreenController().executeAction(ctx, action);
+      await Future<void>.delayed(Duration.zero);
+      expect(fake.calls, ['slowApi']);
+      expect(
+          await _runAsync(scope, ctx,
+              "ensemble.storage.completeRan + ':' + ensemble.storage.afterApi"),
+          'null:null');
+      slow.complete(_FakeResponse(null, 200, true));
+      await execution;
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+      expect(await _runAsync(scope, ctx, 'ensemble.storage.afterApi'), 200);
+      expect(await _runAsync(scope, ctx, 'ensemble.storage.completeRan'), 1);
+    });
+    scope.dispose();
+  });
+
+  testWidgets('executeCode reports rejected Promises and completes once',
+      (tester) async {
+    final (scope, ctx) = await _pumpScope(tester, _FakeProvider());
+    final errors = <FlutterErrorDetails>[];
+    final previousHandler = FlutterError.onError;
+    final action = ExecuteCodeAction.fromYaml(
+        payload: YamlMap.wrap({
+      'body': "Promise.reject('async failure');",
+      'onComplete': {
+        'executeCode': {
+          'body':
+              'ensemble.storage.rejectedComplete = (ensemble.storage.rejectedComplete || 0) + 1;'
+        }
+      },
+    }));
+    try {
+      FlutterError.onError = errors.add;
+      await tester.runAsync(() async {
+        await ScreenController().executeAction(ctx, action);
+        expect(await _runAsync(scope, ctx, 'ensemble.storage.rejectedComplete'),
+            1);
+      });
+      expect(errors, hasLength(1));
+      expect(errors.single.exception.toString(), contains('async failure'));
+    } finally {
+      FlutterError.onError = previousHandler;
+      scope.dispose();
+    }
+  });
+
+  testWidgets('ordered actions wait for executeCode Promise settlement',
+      (tester) async {
+    final fake = _FakeProvider();
+    final (scope, ctx) = await _pumpScope(tester, fake);
+    final action = EnsembleAction.from(YamlMap.wrap({
+      'executeActionGroup': {
+        'executeInOrder': true,
+        'actions': [
+          {
+            'executeCode': {
+              'body':
+                  "async function run() { await ensemble.invokeAPI('slowApi'); ensemble.storage.firstDone = true; } run();"
+            }
+          },
+          {
+            'executeCode': {
+              'body':
+                  'ensemble.storage.secondDone = ensemble.storage.firstDone;'
+            }
+          },
+        ],
+      },
+    }))!;
+    await tester.runAsync(() async {
+      final slow = Completer<Response>();
+      fake.pending['slowApi'] = slow;
       await ScreenController().executeAction(ctx, action);
+      await Future<void>.delayed(Duration.zero);
+      expect(fake.calls, ['slowApi']);
+      expect(
+          await _runAsync(scope, ctx, 'ensemble.storage.secondDone'), isNull);
+      slow.complete(_FakeResponse(null, 200, true));
       await Future<void>.delayed(const Duration(milliseconds: 100));
+      expect(
+          await _runAsync(scope, ctx, 'ensemble.storage.secondDone'), isTrue);
     });
-
-    final before = await tester.runAsync(() => _runAsync(scope, ctx,
-        "ensemble.storage.completeRan + ':' + ensemble.storage.afterApi"));
-    expect(before, 'true:null',
-        reason: 'onComplete ran while the awaited API was still pending');
-
-    slow.complete(_FakeResponse(null, 200, true));
-    final after = await tester.runAsync(() async {
-      await Future<void>.delayed(const Duration(milliseconds: 100));
-      return _runAsync(scope, ctx, 'ensemble.storage.afterApi');
-    });
-    expect(after, 200);
     scope.dispose();
   });
 

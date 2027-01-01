@@ -38,6 +38,8 @@ import 'package:ensemble/util/ensemble_utils.dart';
 import 'package:ensemble/util/notification_utils.dart';
 import 'package:ensemble/util/utils.dart';
 import 'package:ensemble/widget/stub_widgets.dart';
+import 'package:ensemble_ts_interpreter/errors.dart';
+import 'package:ensemble_ts_interpreter/invokables/invokablepromises.dart';
 import 'package:ensemble_ts_interpreter/parser/newjs_interpreter.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -183,10 +185,24 @@ class ScreenController {
     if (!context.mounted) {
       context = scopeManager.dataContext.buildContext;
     }
-    return runZoned(
-      () => action.execute(context, scopeManager).then((r) => r as Response),
-      zoneValues: {_executionScopeZoneKey: scopeManager},
-    );
+    return runZoned(() async {
+      Response? response;
+      Future<void> proceed() async {
+        response = await action.execute(context, scopeManager) as Response;
+      }
+
+      final interceptor = ActionExecutionInterceptor.current;
+      if (interceptor == null) {
+        await proceed();
+      } else {
+        await interceptor.dispatch(context, scopeManager, action, proceed);
+      }
+      if (response == null) {
+        throw StateError(
+            'API action ${action.apiName} did not return a response');
+      }
+      return response!;
+    }, zoneValues: {_executionScopeZoneKey: scopeManager});
   }
 
   Future<void> executeActionWithScope(
@@ -478,7 +494,23 @@ class ScreenController {
       // Here we adjust the correct context
       DataContext newDataContext =
           scopeManager.dataContext.createChildContext(newBuildContext: context);
-      newDataContext.evalCode(action.codeBlock, action.codeBlockSpan);
+      final result =
+          newDataContext.evalCode(action.codeBlock, action.codeBlockSpan);
+      if (result is JSPromise) {
+        try {
+          await result.toFuture();
+        } catch (error, stack) {
+          final jsError =
+              error is JSException ? error : JSException(0, error.toString());
+          FlutterError.reportError(FlutterErrorDetails(
+            exception: CodeError(jsError, action.codeBlockSpan.start),
+            stack: stack,
+            library: 'Javascript',
+            context: ErrorSummary(
+                'Javascript error when running code block - ${action.codeBlock}'),
+          ));
+        }
+      }
 
       if (action.onComplete != null) {
         executeActionWithScope(context, scopeManager, action.onComplete!);
