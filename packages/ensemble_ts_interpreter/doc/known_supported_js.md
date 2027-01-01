@@ -52,6 +52,18 @@ These features are covered by focused package tests:
 
 Treat these as supported conveniences, not full ES6 conformance.
 
+An `executeCode` action waits when the code block returns a Promise, including
+when its final expression calls an async function. Its `onComplete` handler
+and the next ordered action run after the Promise settles. A rejected Promise
+is reported as a JavaScript error, and `onComplete` still runs. Synchronous
+code blocks complete as before. Promises started without being returned as the
+block's result are not awaited.
+
+In JavaScript, `ensemble.invokeAPI` returns a Promise of the API response.
+Calls can be awaited or fire-and-forget and use the same API action dispatch
+and Test Runner mocks. API failures resolve to an error response with
+`isError` set.
+
 ## Known Unsupported Or Partial Areas
 
 Do not rely on these areas for production app logic yet:
@@ -60,7 +72,7 @@ Do not rely on these areas for production app logic yet:
 - ES6 classes, modules, imports, exports, and generators.
 - Full tagged-template edge cases such as `strings.raw` identity/caching semantics.
 - Full destructuring edge-case coverage beyond practical declaration, parameter, assignment, and `for...of` patterns.
-- Full async/await coverage in every statement/expression position; supported app patterns include awaited variable initializers, awaited returns, and simple expressions around awaited values.
+- Full async/await coverage in every statement/expression position. `await` works only as a top-level statement of an async function body: `var x = await f();`, `await f();`, `return await f();`, or an unbraced `if (c) return await f();`. It is **not** supported inside braced blocks (including `if (...) { ... }`), loops, `try/catch`, call arguments (`g(await f())`) or member access (`(await f()).x`). Write small async functions with early returns instead, and use `Promise.allSettled` to tolerate rejections without `try/catch`.
 - Direct `eval` scope behavior.
 - Full Test262 conformance, especially edge cases around property descriptors, coercion, `Date`, `RegExp`, strict mode, and host objects.
 - Browser-specific APIs beyond the globals provided by Ensemble.
